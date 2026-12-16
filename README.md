@@ -17,8 +17,14 @@ familiar part of a browser, and in each one the browser acts out its own trap:
 3. **The Task Manager**: end a process and it comes back doubled. Only a kill code, built from
    both fragments, ends the link. Then the browser shuts itself down, tab by tab.
 
-The page opens with a short, muted intro film (it plays full window; `Esc`, `Space` or *Skip intro*
-skips it). Then the Start page settles in over the same picture. **Replay intro** plays it again.
+The page opens with a short, muted intro film: a wide cut on desktop and a portrait cut on phones.
+It plays full window, and `Esc`, `Space` or *Skip intro* skips it. Then the landing settles in: a
+detective's desk under a lamp, in 3D layers that lean toward the pointer, with fog, a torch beam,
+bats and cobwebs. **Replay intro** plays the film again.
+
+Two themes: **Haunted** (grain, scanlines, static, bats, whispers and the full horror soundscape) and
+**Midnight** (snow on, horror off, quieter sound). The theme pill is on the landing and in the
+browser bar, and your choice is remembered.
 
 ## How to play
 
@@ -116,7 +122,7 @@ src/
     brand/         the DEADLINK mark, fog, lamp and whispers
     screens/       intro film + Start page, time-up panel, escape screen
     ui/            Button, Popover, Switch, Tooltip
-public/media/      intro film (H.264, muted), its first frame, and the Start page still
+public/media/      intro films (wide and portrait, H.264, muted), their first frames, and the landing image
 docs/
   PLAN.md          game design + milestones
   PROCESS.md       how it was built, and the change we made and tested
@@ -142,8 +148,8 @@ this.
 
 - Fonts: [Anton](https://fonts.google.com/specimen/Anton), [IBM Plex Sans and IBM Plex
   Mono](https://github.com/IBM/plex) (all SIL Open Font License), via Fontsource
-- Intro film and DEADLINK brand guide: supplied by the team for this entry. The film was
-  re-encoded for the web (muted H.264, about 1.3 MB) and one frame became the Start page still
+- Intro films, landing image, DEADLINK brand guide and the playable UI design: supplied by the team
+  for this entry. The films were re-encoded for the web (muted H.264, about 0.6 MB each)
 - Icons: [Lucide](https://lucide.dev) (ISC License)
 - Libraries: React, Vite, Tailwind CSS, Radix UI, Motion, dnd-kit, Zustand, sonner (all MIT)
 - All story, puzzles, copy and sound effects are original and were made for this competition.

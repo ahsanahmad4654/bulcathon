@@ -150,6 +150,49 @@ code never wins; and the address bar never wins. A Playwright script then played
 wrong answer per level and the hydra respawn, and went on through the shutdown and the escape
 screen. All runs ended with no console errors.
 
+## Change we made and tested #6: the playable UI design, two films and a horror soundscape
+
+**The change.** The team made a playable HTML design for the whole game. We rebuilt the React UI to
+match it, and kept every puzzle and rule as it was. What changed:
+
+- **Films:** a wide cut for desktop and a portrait cut for phones. The film is picked by screen
+  shape, and it switches if the phone is turned in the first moment.
+- **Landing:** a 3D layered desk scene that leans toward the pointer, a torch beam, fog, bats,
+  cobwebs, whispers, an extruded title that glitches, and a typed tagline. Pressing Start holds the
+  landing for 0.9 s while the clock is already running, then the browser takes over.
+- **Browser chrome:** traffic-light dots, rounded tabs, a pill address bar, round nav buttons and a
+  bookmarks bar holding the seven saved errors. Shell actions answer with toasts.
+- **HUD and track:** a big level number, fragment boxes, the clock, and a three-step track.
+- **Endings:** a "How you got out" receipt and a "Where it stopped" table.
+- **Haunted / Midnight theme:** the colour tokens swap, the horror layers hide, and the dust turns
+  into snow.
+- **Soundscape:** a horror soundscape generated in code (`ambience.ts`). It has a drone, wind,
+  whispers, creaks, knocks and a music box. A heartbeat starts at 2:00 and speeds up, and a ringing
+  tone joins in the last 30 s. At 0:00 the heartbeat flatlines. It reacts to wrong answers and
+  unlocks, mute silences everything, and it fades out while the tab is hidden.
+
+**Bugs the screenshot runs caught, and the fixes:**
+
+- **After a restart, the whole app showed shifted up and left.** The 3D landing layers and the fog
+  layer reach past the viewport, so focusing a control scrolled an `overflow: hidden` container.
+  The page roots, the browser window and the escape screen now use `overflow: clip`, which cannot
+  be scrolled from code.
+- **On phones, answering a level scrolled the browser chrome off screen.** It was the same cause,
+  with the same fix.
+- **The three track labels ran into each other.** The track gap was widened.
+
+**How we tested it.** `tsc`, `oxlint` and all 19 unit tests pass, and the production build works. A
+Playwright script in Edge played the whole game at 1440×900 and at 390×844 with touch:
+
+1. Film (it checks that the right cut loads), landing, and Start.
+2. A wrong answer and a hint on level 1, then all three solves.
+3. Shutdown, escape screen, restart, critical time, time-up, restart again.
+4. Midnight theme on the landing and in the game.
+
+Both runs ended with no console errors. A second script measured the master audio level in each
+phase. It rose from 0.07 RMS on the landing to 0.17 at 0:20. It was exactly 0 when muted, settled
+to 0.07 after time-up, and went back to lobby level after a restart.
+
 ## Test results
 
 ```
