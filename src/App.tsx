@@ -4,6 +4,7 @@ import { Toaster } from 'sonner'
 import { useGameClock } from '@/game/hooks'
 import { useGame } from '@/game/store'
 import { useSoundscape } from '@/game/useSoundscape'
+import { Atmosphere } from '@/components/brand/Atmosphere'
 import { BrowserWindow } from '@/components/browser/BrowserWindow'
 import { EscapeScreen } from '@/components/screens/EndScreens'
 import { IntroScreen } from '@/components/screens/IntroScreen'
@@ -17,28 +18,32 @@ export default function App() {
   useSoundscape()
   useTabTitle()
   const escapeReady = useEscapeDelay(status === 'escaped', runId)
+  const launching = useLaunchBeat()
 
   return (
     <TooltipProvider>
-      <div className="relative h-dvh overflow-hidden bg-void">
+      <div className="relative h-dvh overflow-clip bg-void">
         {/* The fake browser fills the screen edge to edge. While the intro or the escape screen is up it is inert.
             At 00:00 the browser stays visible: its puzzles go inert, and the time-up panel takes the page. */}
-        <main inert={status === 'intro' || status === 'escaped'} className="relative h-full">
+        <main inert={status === 'intro' || status === 'escaped' || launching} className="relative h-full">
           <BrowserWindow />
         </main>
 
         <AnimatePresence>
-          {status === 'intro' && <IntroScreen key={`intro-${runId}`} />}
+          {(status === 'intro' || launching) && <IntroScreen key={`intro-${runId}`} />}
           {status === 'escaped' && !escapeReady && <Shutdown key={`shutdown-${runId}`} />}
           {status === 'escaped' && escapeReady && <EscapeScreen key={`escaped-${runId}`} />}
         </AnimatePresence>
 
+        <Atmosphere />
+
         <Toaster
           theme="dark"
-          position="top-center"
+          position="bottom-center"
           toastOptions={{
             classNames: {
-              toast: '!bg-night !border-line-strong !text-paper !rounded-none !font-sans',
+              toast: '!bg-void/95 !border-chrl !text-paper !rounded-none !font-sans !shadow-[0_14px_40px_rgba(0,0,0,0.6)]',
+              title: '!font-semibold',
               description: '!text-ash',
             },
           }}
@@ -46,6 +51,31 @@ export default function App() {
       </div>
     </TooltipProvider>
   )
+}
+
+/**
+ * Start pressed: the clock is already running, but the landing holds for a beat (0.9 s) while the title
+ * glitches and the history "loads". Then the browser takes over.
+ */
+function useLaunchBeat(): boolean {
+  const reduced = useReducedMotion()
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    let id: number | undefined
+    const unsub = useGame.subscribe((s, prev) => {
+      if (prev.status === 'intro' && s.status === 'playing' && !reduced) {
+        setOn(true)
+        window.clearTimeout(id)
+        id = window.setTimeout(() => setOn(false), 900)
+      }
+      if (s.status === 'intro') setOn(false)
+    })
+    return () => {
+      unsub()
+      window.clearTimeout(id)
+    }
+  }, [reduced])
+  return on
 }
 
 /** After the kill code, the browser shuts itself down first. Then the escape screen. */

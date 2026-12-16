@@ -1,12 +1,11 @@
 import { motion } from 'motion/react'
-import { ArrowRight, Check, X } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { FRAGMENT_A, FRAGMENT_B, KILL_CODE, TOTAL_CLUES, TOTAL_MS } from '@/game/content'
 import { formatClock, getEnding, type Ending } from '@/game/rules'
 import { useGame, type LogEntry } from '@/game/store'
-import { Fog } from '@/components/brand/Haunting'
-import { Wordmark } from '@/components/brand/Mark'
-import { Button } from '@/components/ui/button'
+import { Cobweb } from '@/components/brand/Atmosphere'
+import { StaticChrome } from '@/components/browser/TabStrip'
+import { Button, KeyCap } from '@/components/ui/button'
 import { enterFullscreen } from '@/lib/fullscreen'
 import { cn } from '@/lib/utils'
 
@@ -61,59 +60,48 @@ export function EscapeScreen() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.25 } }}
-      className="night-sky fixed inset-0 z-50 flex flex-col overflow-hidden"
+      className="haunt-screen fixed inset-0 z-50 flex flex-col overflow-clip bg-void"
     >
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(50rem_30rem_at_20%_115%,rgb(79_227_176/0.12),transparent_70%)]" aria-hidden />
-      <Fog strength={0.6} />
-      <div className="relative z-10 flex h-11 shrink-0 items-center gap-4 border-b border-line bg-void px-4 sm:px-5">
-        <Wordmark />
-        <span className="h-4 w-px bg-line-strong" aria-hidden />
-        <span className="min-w-0 truncate font-mono text-xs text-ash">deadlink://exit/closed</span>
-        <span className="ml-auto shrink-0 whitespace-nowrap font-mono text-xs text-clear">0 more tabs</span>
-      </div>
+      <Cobweb corner="tl" size={150} className="z-[3] !text-paper/[0.13] max-sm:hidden" />
+      <Cobweb corner="tr" size={120} className="z-[3] !text-paper/[0.13] max-sm:hidden" />
+      <StaticChrome title="Escaped" url="deadlink://exit/closed" />
 
-      <div className="relative min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+      <div className="relative z-[2] min-h-0 flex-1 overflow-y-auto scrollbar-thin">
         {/* The link was already severed by the shutdown. Here is how you got out. */}
-            <motion.div
-              key="result"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3 }}
-              className="mx-auto grid min-h-full max-w-[1400px] items-center gap-12 px-5 py-10 sm:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:gap-16 lg:px-14"
-            >
-              <div className="min-w-0">
-                <p className="label flex items-center gap-2 text-clear">
-                  <Check className="size-4" aria-hidden /> Link severed
-                </p>
-                <h1 className="display mt-3 text-[clamp(4.5rem,13vw,12rem)] leading-[0.85]">Escaped.</h1>
-                <p className="mt-5 font-mono text-lg text-ash sm:text-[24px]">You got out with {formatClock(remaining)} left.</p>
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.42 }}
+          className="flex min-h-full flex-wrap items-center gap-[clamp(20px,3.6vw,60px)] px-4 py-[clamp(18px,4vh,54px)] sm:px-[clamp(18px,4vw,72px)]"
+        >
+          <div className="flex min-w-[280px] flex-1 flex-col gap-[clamp(10px,1.6vh,18px)]">
+            <p className="label text-[10px] font-normal text-clear">✓ Link severed</p>
+            <h1 className="display text-[clamp(52px,11vw,170px)] leading-[0.86] tracking-[0.02em]">Escaped.</h1>
+            <p className="font-mono text-[clamp(14px,1.6vw,24px)] text-paper">You got out with {formatClock(remaining)} left.</p>
+            <p className="font-mono text-[clamp(44px,7vw,100px)] font-light leading-[0.85] tracking-[-0.02em] text-clear tabular-nums">
+              {formatClock(remaining)}
+            </p>
+            <p className="label text-[10px] font-normal text-ash">Timer stopped</p>
 
-                <div className="mt-8 text-clear">
-                  <p className="font-mono text-[64px] font-light leading-none tabular-nums sm:text-[88px]">{formatClock(remaining)}</p>
-                  <p className="label mt-2 flex items-center gap-1.5 text-[11px]">
-                    <Check className="size-3.5" aria-hidden /> Timer stopped
-                  </p>
-                </div>
+            <div className="mt-2 max-w-lg border-t border-paper/[0.18] pt-3">
+              <p className="label text-[10px] font-normal text-ash">Your ending</p>
+              <p className={cn('display mt-1.5 text-[clamp(26px,3vw,40px)]', TONE[ending.tone])}>{ending.title}</p>
+              <p className="mt-1 text-[14px] text-ash">{ending.line}</p>
+            </div>
 
-                <div className="mt-8 max-w-lg border-t border-line pt-4">
-                  <p className="label text-[11px] text-ash">Your ending</p>
-                  <p className={cn('display mt-2 text-[32px] sm:text-[40px]', TONE[ending.tone])}>{ending.title}</p>
-                  <p className="mt-1 text-[16px] text-ash">{ending.line}</p>
-                </div>
+            <div className="mt-3.5 flex flex-wrap items-center gap-3">
+              <Button onClick={playAgain} autoFocus>
+                Play again <span aria-hidden>→</span>
+              </Button>
+              <Button variant="outline" onClick={restart}>
+                Restart <KeyCap className="font-normal">R</KeyCap>
+              </Button>
+            </div>
+            <p className="text-[13px] text-faint">Play again starts a new clock now. Restart goes back to the start page.</p>
+          </div>
 
-                <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                  <Button onClick={playAgain} autoFocus>
-                    Play again <ArrowRight aria-hidden />
-                  </Button>
-                  <Button variant="outline" onClick={restart}>
-                    Restart
-                  </Button>
-                </div>
-                <p className="mt-3 text-sm text-faint">Play again starts a new clock now. Restart goes back to the start page. R restarts.</p>
-              </div>
-
-              <CaseFile log={log} remaining={remaining} hints={hints} wrong={wrong} clues={clues} />
-            </motion.div>
+          <CaseFile log={log} remaining={remaining} hints={hints} wrong={wrong} clues={clues} />
+        </motion.div>
       </div>
     </motion.div>
   )
@@ -142,56 +130,53 @@ function CaseFile({ log, remaining, hints, wrong, clues }: { log: LogEntry[]; re
     <motion.section
       aria-label="How you got out"
       initial={{ opacity: 0, y: -20, rotate: 4 }}
-      animate={{ opacity: 1, y: 0, rotate: 1.5 }}
+      animate={{ opacity: 1, y: 0, rotate: 1 }}
       transition={{ type: 'spring', stiffness: 160, damping: 18, delay: 0.15 }}
-      className="paper-slip relative w-full p-6 sm:p-8"
+      className="paper-slip w-full p-[clamp(18px,2.4vw,28px)] shadow-[0_20px_50px_rgba(0,0,0,0.66)] sm:w-[clamp(280px,34vw,420px)] max-sm:!rotate-0"
     >
-      <span className="absolute -top-2.5 left-10 h-5 w-20 rotate-[-4deg] bg-paper/70 shadow-sm" aria-hidden />
-      <span className="absolute -top-2.5 right-10 h-5 w-20 rotate-[5deg] bg-paper/70 shadow-sm" aria-hidden />
-      <div className="flex items-end justify-between gap-4 border-b-2 border-void pb-3">
-        <h2 className="display text-[28px] sm:text-[34px]">How you got out</h2>
-        <p className="label shrink-0 pb-1 text-[10px] text-void">Deadlink case 404</p>
-      </div>
+      <h2 className="display mb-1 flex items-baseline justify-between gap-2.5 border-b-2 border-ink pb-2.5 text-2xl tracking-[0.02em]">
+        How you got out <span className="font-mono text-[9px] font-normal tracking-[0.16em] text-[#6b5f4f]">Deadlink case 404</span>
+      </h2>
 
       <ol>
-        {steps.map((s, i) => (
-          <li key={s.title} className="grid grid-cols-[2.75rem_1fr_auto] gap-x-3 border-b border-void/20 py-4">
-            <span className="display text-[30px] leading-none text-violet">0{i + 1}</span>
-            <div>
-              <p className="display text-[22px]">{s.title}</p>
-              <p className="mt-1 text-sm leading-relaxed text-void/80">{s.text}</p>
+        {steps.map((st, i) => (
+          <li key={st.title} className="flex gap-3 border-b border-ink/20 py-3">
+            <span className="display w-[30px] flex-none text-lg text-deep">0{i + 1}</span>
+            <div className="flex-1">
+              <p className="display text-base tracking-[0.02em]">{st.title}</p>
+              <p className="mt-1 text-[13px] leading-[1.45]">{st.text}</p>
               {notes[i].length > 0 && (
                 <ul className="mt-1.5 space-y-0.5">
                   {notes[i].map((n) => (
-                    <li key={n} className="font-mono text-[11px] text-void/60">
+                    <li key={n} className="font-mono text-[11px] text-ink/60">
                       + {n}
                     </li>
                   ))}
                 </ul>
               )}
             </div>
-            <span className="pt-1 font-mono text-sm tabular-nums" title="Time on the clock when you cleared it">
+            <span className="font-mono text-[13px] tabular-nums" title="Time on the clock when you cleared it">
               {at(i)}
             </span>
           </li>
         ))}
       </ol>
 
-      <dl className="mt-4 grid grid-cols-3 gap-3 text-void">
+      <dl className="mt-3 grid grid-cols-3 gap-3">
         {[
           ['Clues', `${clues} / ${TOTAL_CLUES}`],
           ['Hints', `${hints} / 3`],
           ['Wrong tries', String(wrong)],
         ].map(([k, v]) => (
           <div key={k}>
-            <dt className="label text-[10px] text-void/60">{k}</dt>
-            <dd className="font-mono text-lg">{v}</dd>
+            <dt className="font-mono text-[9px] uppercase tracking-[0.16em] text-[#6b5f4f]">{k}</dt>
+            <dd className="font-mono text-base">{v}</dd>
           </div>
         ))}
       </dl>
-      <div className="mt-4 flex items-end justify-between border-t-2 border-void pt-3">
-        <p className="label text-[11px]">Time left</p>
-        <p className="font-mono text-[28px] leading-none tabular-nums">{formatClock(remaining)}</p>
+      <div className="mt-3 flex justify-between pt-3 font-mono text-xs uppercase tracking-[0.14em]">
+        <span>Time left</span>
+        <span className="tabular-nums">{formatClock(remaining)}</span>
       </div>
     </motion.section>
   )
@@ -207,62 +192,53 @@ export function TimeoutPanel() {
   useRestartKey(restart)
 
   const rows: [string, ReactNode][] = [
-    ['Level', <span key="l" className="font-semibold text-paper">{unlocked} of 3</span>],
+    ['Level', <b key="l" className="font-semibold">{unlocked} of 3</b>],
     ['Fragment A', <Found key="a" yes={fragments.a} />],
     ['Fragment B', <Found key="b" yes={fragments.b} />],
-    ['Clues found', <span key="c" className="text-paper">{clues} of {TOTAL_CLUES}</span>],
-    ['Hints used', <span key="h" className="text-paper">{hints} of 3</span>],
-    ['Puzzle actions', <span key="p" className="font-semibold text-paper">Switched off</span>],
+    ['Clues found', <b key="c" className="font-semibold">{clues} of {TOTAL_CLUES}</b>],
+    ['Hints used', <b key="h" className="font-semibold">{hints} of 3</b>],
+    ['Puzzle actions', <b key="p" className="font-semibold">Switched off</b>],
   ]
 
   return (
     <motion.section
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2 }}
+      transition={{ duration: 0.42 }}
       aria-label="Time is up"
-      className="relative min-h-full bg-[radial-gradient(48rem_28rem_at_25%_60%,rgb(255_92_122/0.16),transparent_70%)]"
+      className="relative flex min-h-full flex-wrap items-center gap-[clamp(20px,3.6vw,60px)] bg-[radial-gradient(48rem_28rem_at_25%_60%,rgb(255_92_122/0.12),transparent_70%)] px-4 py-[clamp(18px,4vh,54px)] sm:px-[clamp(18px,4vw,72px)]"
     >
-      <div className="mx-auto grid max-w-[1400px] items-center gap-12 px-5 py-12 sm:px-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-16 lg:px-14 lg:py-16">
-        <div className="min-w-0">
-          <p className="label flex items-center gap-2 text-alarm">
-            <X className="size-4" aria-hidden /> Time up
-          </p>
-          <h2 className="display mt-3 text-[clamp(4.25rem,11vw,10.5rem)] leading-[0.85]">Time’s up.</h2>
-          <p className="mt-5 font-mono text-lg text-ash sm:text-[24px]">The loop wins this round. The tab stays open.</p>
-          <Button onClick={restart} autoFocus className="mt-8">
-            Restart <ArrowRight aria-hidden />
+      <div className="flex min-w-[280px] flex-1 flex-col gap-[clamp(10px,1.6vh,18px)]">
+        <p className="label text-[10px] font-normal text-alarm">✕ Time up</p>
+        <h2 className="display text-[clamp(52px,11vw,170px)] leading-[0.86] tracking-[0.02em]">Time’s up.</h2>
+        <p className="font-mono text-[clamp(14px,1.6vw,24px)] text-paper">The loop wins this round. The tab stays open.</p>
+        <p className="font-mono text-[clamp(44px,7vw,100px)] font-light leading-[0.85] tracking-[-0.02em] text-alarm tabular-nums">00:00</p>
+        <div className="mt-3.5">
+          <Button onClick={restart} autoFocus>
+            Restart <span aria-hidden>→</span>
           </Button>
-          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-ash">
-            Restart sets the timer back to 05:00, clears your fragments, hides clues and hints, and locks levels 2 and 3
-            again. Answers sent after 00:00 never count. R restarts.
-          </p>
         </div>
+        <p className="max-w-[420px] text-[14px] leading-[1.55] text-ash">
+          Restart sets the timer back to 05:00, clears your fragments and locks levels 2 and 3 again. Answers sent after 00:00
+          never count. R restarts.
+        </p>
+      </div>
 
-        <div>
-          <p className="label border-b border-line-strong pb-3 text-paper">Where it stopped</p>
-          <dl>
-            {rows.map(([k, v]) => (
-              <div key={k} className="flex items-center justify-between border-b border-line py-3 text-[16px]">
-                <dt className="text-ash">{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
+      <div className="w-full sm:w-[clamp(260px,30vw,400px)]">
+        <p className="label text-[10px] font-normal text-paper">Where it stopped</p>
+        <dl className="mt-3">
+          {rows.map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-3.5 border-b border-paper/[0.18] py-[11px] text-[14px]">
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </motion.section>
   )
 }
 
 function Found({ yes }: { yes: boolean }) {
-  return yes ? (
-    <span className="flex items-center gap-1.5 font-semibold text-clear">
-      <Check className="size-4" aria-hidden /> Found
-    </span>
-  ) : (
-    <span className="flex items-center gap-1.5 font-semibold text-alarm">
-      <X className="size-4" aria-hidden /> Not found
-    </span>
-  )
+  return yes ? <b className="font-semibold text-clear">✓ Found</b> : <b className="font-semibold text-alarm">✕ Not found</b>
 }

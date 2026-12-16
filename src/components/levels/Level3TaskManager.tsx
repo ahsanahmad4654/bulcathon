@@ -123,8 +123,8 @@ function ProcessTable({
   )
 
   return (
-    <div className="border-t border-line" role="table" aria-label="Processes">
-      <div role="row" className="label hidden grid-cols-[minmax(0,1fr)_6rem_5.5rem_8.5rem_7rem] gap-3 border-b border-line px-4 py-2 text-[11px] text-faint sm:grid">
+    <div className="flex flex-col gap-[3px]" role="table" aria-label="Processes">
+      <div role="row" className="label hidden grid-cols-[minmax(0,1fr)_6rem_5.5rem_8.5rem_7rem] gap-3 px-4 pb-1 text-[10px] font-normal text-faint sm:grid">
         <span role="columnheader">Name</span>
         <span role="columnheader">CPU</span>
         <span role="columnheader">Memory</span>
@@ -136,9 +136,9 @@ function ProcessTable({
 
       <div
         role="row"
-        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-l-2 border-b-line border-l-alarm bg-[rgb(255_92_122/0.08)] px-4 py-3 sm:grid-cols-[minmax(0,1fr)_6rem_5.5rem_8.5rem_7rem]"
+        className="grid min-h-[50px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-l-2 border-l-alarm bg-alarm/10 px-4 py-2 sm:grid-cols-[minmax(0,1fr)_6rem_5.5rem_8.5rem_7rem]"
       >
-        <span role="cell" className="text-[17px] font-semibold">
+        <span role="cell" className="text-[15px] font-semibold">
           Deadlink (1 of 1)
         </span>
         <span role="cell" className="hidden sm:block">
@@ -147,7 +147,7 @@ function ProcessTable({
         <span role="cell" className="hidden font-mono text-sm tabular-nums text-alarm sm:block">
           {memory} GB
         </span>
-        <span role="cell" className="flex items-center gap-1.5 text-sm font-semibold text-alarm">
+        <span role="cell" className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-alarm">
           <TriangleAlert className="size-4" aria-hidden /> Not responding
         </span>
         <span role="cell" className="col-span-2 sm:col-span-1">
@@ -168,8 +168,8 @@ function ProcessTable({
             transition={{ duration: 0.25 }}
             className="overflow-hidden"
           >
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-4 py-3 sm:grid-cols-[minmax(0,1fr)_6rem_5.5rem_8.5rem_7rem]">
-              <span role="cell" className="truncate text-[17px] font-semibold">
+            <div className="grid min-h-[50px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 bg-paper/[0.035] px-4 py-2 sm:grid-cols-[minmax(0,1fr)_6rem_5.5rem_8.5rem_7rem]">
+              <span role="cell" className="truncate text-[15px] font-semibold">
                 {r.name}
               </span>
               <span role="cell" className="hidden sm:block">
@@ -178,7 +178,7 @@ function ProcessTable({
               <span role="cell" className="hidden font-mono text-sm tabular-nums text-ash sm:block">
                 {r.id === 'autoplay' ? '640' : r.id === 'popup' ? '96' : '48'} MB
               </span>
-              <span role="cell" className="hidden text-sm text-ash sm:block">
+              <span role="cell" className="hidden font-mono text-[11px] uppercase tracking-[0.1em] text-ash sm:block">
                 Running
               </span>
               <span role="cell">
@@ -221,17 +221,16 @@ function Sticky() {
   const read = useGame((s) => !!s.clues['sticky-note'])
   const revealClue = useGame((s) => s.revealClue)
   return (
-    <div className="paper-slip relative -rotate-[1.5deg] px-6 py-5">
-      <span className="absolute -top-2 left-8 h-4 w-14 rotate-[-4deg] bg-paper/60 shadow-sm" aria-hidden />
-      <p className="label text-[11px] text-void/70">Sticky note on the monitor</p>
+    <div className="paper-slip relative max-w-[330px] -rotate-[1.4deg] px-[17px] py-[15px]">
+      <p className="label text-[9px] font-normal tracking-[0.18em] text-[#6b5f4f]">Sticky note on the monitor</p>
       {read ? (
-        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="mt-2 font-mono text-[19px] leading-relaxed">
+        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="mt-2 font-mono text-[14px] leading-[1.55]">
           {STICKY_NOTE}
         </motion.p>
       ) : (
         <button
           onClick={() => revealClue('sticky-note', 'Read the sticky note on the monitor')}
-          className="mt-3 flex min-h-11 w-full items-center gap-2 border border-dashed border-void/40 px-3 text-left font-mono text-sm text-void/80 hover:border-void"
+          className="mt-3 flex min-h-11 w-full items-center gap-2 border border-dashed border-ink/40 px-3 text-left font-mono text-sm text-ink/80 hover:border-ink"
         >
           <StickyNote className="size-4" aria-hidden /> It is folded over. Unfold it.
         </button>

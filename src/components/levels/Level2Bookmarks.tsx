@@ -141,7 +141,7 @@ export function Level2Bookmarks() {
         accessibility={{ announcements }}
       >
         <SortableContext items={order} strategy={verticalListSortingStrategy}>
-          <ol className="relative border-t border-line" aria-label="Your order, first saved on top">
+          <ol className="relative flex flex-col gap-1" aria-label="Your order, first saved on top">
             {order.map((id, i) => (
               <BookmarkRow
                 key={id}
@@ -197,9 +197,9 @@ function BookmarkRow({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        'relative grid grid-cols-[1.5rem_2rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 border-b border-l-2 border-b-line bg-void/40 py-2.5 pl-2 pr-1.5 sm:grid-cols-[1.75rem_2rem_minmax(9rem,1fr)_minmax(0,15rem)_auto] sm:gap-x-3 sm:pr-3',
-        isDragging ? 'z-10 border-l-signal bg-dusk shadow-[0_20px_50px_-15px_rgb(0_0_0/0.9)]' : 'border-l-transparent',
-        solved && 'border-l-clear/70',
+        'relative grid grid-cols-[1.5rem_2rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 border border-paper/[0.26] bg-paper/[0.03] py-1.5 pl-2 pr-1.5 sm:grid-cols-[1.75rem_2rem_minmax(9rem,1fr)_minmax(0,15rem)_auto] sm:gap-x-3 sm:pr-2',
+        isDragging && 'z-10 border-2 border-signal bg-dusk shadow-[0_20px_50px_-15px_rgb(0_0_0/0.9)]',
+        solved && 'border-clear/50',
       )}
     >
       <span className="font-mono text-sm tabular-nums text-faint" aria-hidden>
@@ -219,7 +219,7 @@ function BookmarkRow({
       <span className="flex min-w-0 items-center gap-2.5">
         <FileWarning className="hidden size-[18px] shrink-0 text-ash sm:block" aria-hidden />
         <span className="min-w-0">
-          <span className="block truncate text-[17px] font-semibold">
+          <span className="block truncate text-[15px] font-semibold">
             {solved ? (
               <>
                 <span className="mr-0.5 bg-signal px-1 font-mono text-void">{bookmark.title[0]}</span>
@@ -242,7 +242,7 @@ function BookmarkRow({
             onClick={onUp}
             disabled={disabled || index === 0}
             aria-label={`Move ${bookmark.title} up`}
-            className="grid size-11 place-items-center border border-line-strong text-paper hover:border-paper disabled:border-line disabled:text-faint/50"
+            className="grid size-11 place-items-center border border-paper/35 text-paper transition-colors hover:border-paper hover:bg-paper/10 disabled:border-paper/10 disabled:text-faint/50"
           >
             <ChevronUp className="size-4" />
           </button>
@@ -250,7 +250,7 @@ function BookmarkRow({
             onClick={onDown}
             disabled={disabled || index === COUNT - 1}
             aria-label={`Move ${bookmark.title} down`}
-            className="grid size-11 place-items-center border border-line-strong text-paper hover:border-paper disabled:border-line disabled:text-faint/50"
+            className="grid size-11 place-items-center border border-paper/35 text-paper transition-colors hover:border-paper hover:bg-paper/10 disabled:border-paper/10 disabled:text-faint/50"
           >
             <ChevronDown className="size-4" />
           </button>

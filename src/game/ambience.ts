@@ -30,6 +30,8 @@ type Rig = {
 let rig: Rig | null = null
 let mood: Mood | null = null
 let hidden = false
+/** Midnight theme: horror off. Softer, and nothing jumps out. */
+let calm = false
 /** 0 = calm, 1 = the last second. */
 let tension = 0
 let remainingSec = TOTAL_MS / 1000
@@ -376,11 +378,12 @@ function scheduleEvent(first = false) {
     if (live()) {
       const r = rig!
       const at = r.ctx.currentTime + 0.05
-      const pool: ((r: Rig, at: number) => void)[] =
-        mood === 'lobby'
+      const pool: ((r: Rig, at: number) => void)[] = calm
+        ? [musicBox, swell, swell]
+        : mood === 'lobby'
           ? [musicBox, musicBox, musicBox, swell, swell, creak, whisper]
           : [whisper, whisper, whisper, creak, creak, knock, knock, swell, swell, musicBox]
-      if (mood === 'hunt' && tension > 0.55) pool.push(riser, riser, whisper)
+      if (!calm && mood === 'hunt' && tension > 0.55) pool.push(riser, riser, whisper)
       pick(pool)(r, at)
     }
     scheduleEvent()
@@ -401,7 +404,7 @@ function applyLayers(seconds: number) {
   const r = rig
   if (mood === 'lobby' || mood === 'hunt') {
     const t = mood === 'lobby' ? 0 : tension
-    ramp(r.bus.gain, hidden ? 0 : 1, seconds)
+    ramp(r.bus.gain, hidden ? 0 : calm ? 0.45 : 1, seconds)
     ramp(r.drone.gain, mood === 'lobby' ? 0.05 : 0.06 + 0.05 * t, seconds)
     ramp(r.droneFilter.frequency, 180 + 720 * Math.pow(t, 1.6), seconds)
     ramp(r.wind.gain, mood === 'lobby' ? 0.05 : 0.05 + 0.06 * t, seconds)
@@ -485,9 +488,15 @@ export const ambience = {
     if (!beating && bpm() !== null) scheduleBeat()
   },
 
+  setCalm(value: boolean) {
+    if (calm === value) return
+    calm = value
+    if (mood === 'lobby' || mood === 'hunt') applyLayers(1.5)
+  },
+
   /** The house reacts to what the player does. */
   react(kind: 'wrong' | 'unlock') {
-    if (!live() || mood !== 'hunt') return
+    if (!live() || mood !== 'hunt' || calm) return
     const at = rig!.ctx.currentTime
     if (kind === 'wrong') whisper(rig!, at + 0.35, 0.07)
     else boom(rig!, at + 0.05, 0.13)
@@ -500,7 +509,7 @@ export const ambience = {
     if (value) ramp(rig.bus.gain, 0, 0.3)
     else {
       audio()
-      if (mood === 'lobby' || mood === 'hunt' || mood === 'timeout') ramp(rig.bus.gain, 1, 1.2)
+      if (mood === 'lobby' || mood === 'hunt' || mood === 'timeout') ramp(rig.bus.gain, calm ? 0.45 : 1, 1.2)
     }
   },
 }

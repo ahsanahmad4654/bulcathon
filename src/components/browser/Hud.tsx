@@ -1,19 +1,18 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { Check, Diamond, Lock, TriangleAlert, X } from 'lucide-react'
 import { FRAGMENT_A, FRAGMENT_B, LEVELS, type LevelId } from '@/game/content'
 import { useRemaining } from '@/game/hooks'
 import { formatClock } from '@/game/rules'
 import { useGame } from '@/game/store'
 import { cn } from '@/lib/utils'
 
-/** The level header: number and name, both fragments pinned like paper, and the one clock. */
+/** The level header: number and name, both fragments, the one clock, and the three-step track under it. */
 export function Hud() {
   const activeTab = useGame((s) => s.activeTab)
 
   return (
-    <header className="border-b border-line bg-gradient-to-b from-night/70 to-transparent">
-      <div className="mx-auto grid max-w-[1400px] grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-x-8 lg:px-10 lg:py-4">
-        <div className="flex min-w-0 items-center gap-3 sm:gap-5">
+    <header className="relative z-[2] flex-none">
+      <div className="flex flex-wrap items-center gap-x-[clamp(14px,2.4vw,34px)] gap-y-2.5 px-[clamp(16px,3vw,44px)] pt-[clamp(12px,2vh,20px)] [@media(max-height:800px)]:pt-[9px]">
+        <div className="flex min-w-0 items-center gap-4">
           <AnimatePresence mode="wait" initial={false}>
             <motion.span
               key={activeTab}
@@ -21,24 +20,24 @@ export function Hud() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
-              className="display text-[52px] leading-none text-signal sm:text-[68px]"
+              className="display text-[30px] leading-[0.8] text-signal sm:text-[clamp(34px,4.4vw,56px)]"
               aria-hidden
             >
               0{activeTab}
             </motion.span>
           </AnimatePresence>
           <div className="min-w-0">
-            <p className="label text-[11px] text-ash sm:text-[0.8125rem]">Level {activeTab} of 3</p>
-            <h1 className="display mt-1 truncate text-[26px] sm:text-[40px]">The {LEVELS[activeTab].title}</h1>
+            <p className="label mb-1 text-[10px] font-normal text-ash">Level {activeTab} of 3</p>
+            <h1 className="display truncate text-[clamp(20px,2.6vw,36px)] tracking-[0.02em]">The {LEVELS[activeTab].title}</h1>
           </div>
         </div>
 
-        <Clock className="lg:order-last" />
-
-        <div className="col-span-2 grid grid-cols-2 gap-2.5 sm:flex sm:justify-start lg:col-span-1 lg:justify-center">
+        <div className="order-last flex w-full gap-2.5 sm:order-none sm:w-auto">
           <FragmentSlot which="a" />
           <FragmentSlot which="b" />
         </div>
+
+        <Clock className="ml-auto" />
       </div>
 
       <Tracker />
@@ -47,52 +46,41 @@ export function Hud() {
   )
 }
 
-/* ───────────── Fragments: found ones stay pinned at the top, like paper taped to the screen ───────────── */
+/* ───────────── Fragments: found ones stay pinned at the top ───────────── */
 
 function FragmentSlot({ which }: { which: 'a' | 'b' }) {
   const has = useGame((s) => s.fragments[which])
   const data = which === 'a' ? FRAGMENT_A : FRAGMENT_B
   const letter = which === 'a' ? 'A' : 'B'
   const from = which === 'a' ? 'History' : 'Bookmarks'
-  const Icon = which === 'a' ? DiamondIcon : CircleIcon
 
   return (
-    <div className="relative sm:w-48" aria-label={`Fragment ${letter}: ${has ? data.label : `not found yet (from level ${from})`}`}>
-      <AnimatePresence mode="wait" initial={false}>
-        {has ? (
-          <motion.div
-            key="has"
-            initial={{ opacity: 0, y: -14, rotate: -4 }}
-            animate={{ opacity: 1, y: 0, rotate: which === 'a' ? -1 : 0.8 }}
-            transition={{ type: 'spring', stiffness: 260, damping: 18 }}
-            className="paper-slip relative px-3 py-2"
-            aria-hidden
-          >
-            <span className="absolute -top-1.5 left-1/2 h-3 w-10 -translate-x-1/2 rotate-[-4deg] bg-paper/50 shadow-sm" />
-            <p className="label flex items-center gap-1.5 text-[11px] text-void">
-              <Icon /> Fragment {letter}
-            </p>
-            <p className="mt-0.5 truncate font-mono text-lg font-medium tracking-[0.12em]">{data.label}</p>
-          </motion.div>
-        ) : (
-          <motion.div
-            key="none"
-            className={cn('border px-3 py-2', which === 'a' ? 'border-signal/80' : 'border-lilac/80')}
-            aria-hidden
-          >
-            <p className={cn('label flex items-center gap-1.5 text-[11px]', which === 'a' ? 'text-signal' : 'text-lilac')}>
-              <Icon /> Fragment {letter}
-            </p>
-            <p className="mt-0.5 font-mono text-lg tracking-[0.3em] text-ash">? ? ?</p>
-          </motion.div>
+    <motion.div
+      key={has ? 'has' : 'none'}
+      initial={has ? { opacity: 0, y: -10, scale: 0.96 } : false}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+      aria-label={`Fragment ${letter}: ${has ? data.label : `not found yet (from ${from})`}`}
+      className={cn(
+        'min-w-0 flex-1 border px-[13px] py-[7px] sm:w-auto sm:min-w-[120px] sm:flex-none',
+        has ? (which === 'a' ? 'border-signal bg-signal/[0.06]' : 'border-lilac bg-lilac/[0.06]') : 'border-paper/30',
+      )}
+    >
+      <p className="label mb-[3px] text-[9px] font-normal tracking-[0.18em] text-ash" aria-hidden>
+        {which === 'a' ? '◇' : '◯'} Fragment {letter}
+      </p>
+      <p
+        aria-hidden
+        className={cn(
+          'truncate font-mono',
+          has ? (which === 'a' ? 'text-[17px] tracking-[0.22em] text-signal' : 'text-[15px] tracking-[0.1em] text-lilac') : 'text-[17px] tracking-[0.22em] text-paper/45',
         )}
-      </AnimatePresence>
-    </div>
+      >
+        {has ? data.label : '? ? ?'}
+      </p>
+    </motion.div>
   )
 }
-
-const DiamondIcon = () => <Diamond className="size-3" strokeWidth={2.5} aria-hidden />
-const CircleIcon = () => <span className="inline-block size-3 rounded-full border-2 border-current" aria-hidden />
 
 /* ───────────── The clock: one timer, always on ───────────── */
 
@@ -107,13 +95,13 @@ function clockState(remaining: number, status: string): ClockState {
   return 'normal'
 }
 
-const CLOCK_STYLE: Record<ClockState, { color: string; label: string; icon?: typeof X }> = {
+const CLOCK_STYLE: Record<ClockState, { color: string; label: string }> = {
   idle: { color: 'text-paper', label: 'Time left / not started' },
   normal: { color: 'text-paper', label: 'Time left' },
-  low: { color: 'text-flare', label: 'Low time', icon: TriangleAlert },
-  critical: { color: 'text-alarm', label: 'Critical', icon: TriangleAlert },
-  up: { color: 'text-alarm', label: 'Time up', icon: X },
-  stopped: { color: 'text-clear', label: 'Timer stopped', icon: Check },
+  low: { color: 'text-flare', label: '⚠ Low time' },
+  critical: { color: 'text-alarm', label: '⚠ Critical' },
+  up: { color: 'text-alarm', label: '✕ Time up' },
+  stopped: { color: 'text-clear', label: '✓ Timer stopped' },
 }
 
 function Clock({ className }: { className?: string }) {
@@ -126,16 +114,13 @@ function Clock({ className }: { className?: string }) {
     <div role="timer" aria-label={`Time remaining ${formatClock(remaining)}`} className={cn('text-right', style.color, className)}>
       <p
         className={cn(
-          'font-mono text-[44px] font-light leading-none tabular-nums tracking-tight sm:text-[64px] lg:text-[72px]',
-          state === 'up' && 'drop-shadow-[0_0_18px_rgb(255_92_122/0.55)]',
+          'font-mono text-[30px] font-light leading-[0.85] tracking-[-0.02em] tabular-nums sm:text-[clamp(30px,4.2vw,54px)]',
+          state === 'critical' && 'fx-crit',
         )}
       >
         {formatClock(remaining)}
       </p>
-      <p className="label mt-1 flex items-center justify-end gap-1.5 text-[11px]">
-        {style.icon && <style.icon className="size-3.5" aria-hidden />}
-        {style.label}
-      </p>
+      <p className="label mt-[5px] text-[9px] font-normal text-ash">{style.label}</p>
     </div>
   )
 }
@@ -153,7 +138,7 @@ function TimeAnnouncer() {
   )
 }
 
-/* ───────────── Level tracker ───────────── */
+/* ───────────── Level track ───────────── */
 
 function Tracker() {
   const activeTab = useGame((s) => s.activeTab)
@@ -161,54 +146,27 @@ function Tracker() {
   const solved = useGame((s) => s.solved)
 
   return (
-    <ol aria-label="Level progress" className="mx-auto hidden max-w-[1400px] grid-cols-3 gap-6 px-6 pb-3 md:grid lg:gap-8 lg:px-10">
+    <ol aria-label="Level progress" className="flex gap-3 px-[clamp(16px,3vw,44px)] pt-[clamp(10px,1.8vh,16px)] [@media(max-height:800px)]:pt-[7px]">
       {([1, 2, 3] as LevelId[]).map((l) => {
         const state = solved[l] ? 'cleared' : l === activeTab ? 'here' : l <= unlocked ? 'open' : 'locked'
         return (
           <li
             key={l}
             className={cn(
-              'flex items-center justify-between gap-3 border-t-2 pt-2.5 transition-colors duration-300',
-              state === 'cleared' && 'border-clear',
-              state === 'here' && 'border-signal',
-              state === 'open' && 'border-paper/50',
-              state === 'locked' && 'border-line',
+              'flex flex-1 justify-between gap-2.5 border-t-2 pt-[9px] font-mono text-[10px] uppercase tracking-[0.16em] transition-colors duration-300',
+              state === 'cleared' && 'border-clear text-clear',
+              state === 'here' && 'border-signal text-paper',
+              state === 'open' && 'border-paper/40 text-ash',
+              state === 'locked' && 'border-paper/[0.18] text-ash',
             )}
           >
-            <span
-              className={cn(
-                'label flex items-center gap-2 text-[11px] sm:text-xs',
-                state === 'cleared' && 'text-clear',
-                state === 'here' && 'text-paper',
-                state === 'open' && 'text-ash',
-                state === 'locked' && 'text-faint',
-              )}
-            >
-              {/* The lock cracks open, then the level arrives: 400 ms. */}
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span
-                  key={state === 'locked' ? 'lock' : state === 'cleared' ? 'check' : 'open'}
-                  initial={{ opacity: 0, scale: 0.6 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 1.5, rotate: -25 }}
-                  transition={{ duration: 0.2 }}
-                  className="grid place-items-center"
-                  aria-hidden
-                >
-                  {state === 'locked' ? (
-                    <Lock className="size-3.5" />
-                  ) : state === 'cleared' ? (
-                    <Check className="size-3.5" strokeWidth={2.5} />
-                  ) : (
-                    <Diamond className={cn('size-3.5', state === 'here' && 'text-signal')} strokeWidth={2.5} />
-                  )}
-                </motion.span>
-              </AnimatePresence>
-              0{l}. {LEVELS[l].title}
+            <span className="truncate">
+              <span aria-hidden>{state === 'cleared' ? '✓' : state === 'here' ? '◇' : '○'} </span>0{l}. {LEVELS[l].title}
             </span>
-            <span className={cn('text-sm', state === 'cleared' ? 'text-clear' : state === 'locked' ? 'text-faint' : 'text-ash')}>
+            <span className="hidden shrink-0 sm:inline">
               {state === 'cleared' ? 'Cleared' : state === 'here' ? 'You are here' : state === 'open' ? 'Open' : 'Locked'}
             </span>
+            <span className="sr-only sm:hidden">{state}</span>
           </li>
         )
       })}

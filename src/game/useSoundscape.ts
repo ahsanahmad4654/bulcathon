@@ -51,6 +51,14 @@ export function useSoundscape() {
     }
   }, [])
 
+  // Midnight theme: horror off.
+  useEffect(() => {
+    ambience.setCalm(useGame.getState().theme === 'snow')
+    return useGame.subscribe((s, prev) => {
+      if (s.theme !== prev.theme) ambience.setCalm(s.theme === 'snow')
+    })
+  }, [])
+
   // Fade out in a background tab.
   useEffect(() => {
     const onChange = () => ambience.setHidden(document.hidden)

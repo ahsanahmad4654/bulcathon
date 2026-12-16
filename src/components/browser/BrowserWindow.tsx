@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import type { LevelId } from '@/game/content'
 import { useShortcuts } from '@/game/hooks'
 import { useGame } from '@/game/store'
-import { Fog } from '@/components/brand/Haunting'
+import { Cobweb } from '@/components/brand/Atmosphere'
 import { Level1History } from '@/components/levels/Level1History'
 import { Level2Bookmarks } from '@/components/levels/Level2Bookmarks'
 import { Level3TaskManager } from '@/components/levels/Level3TaskManager'
@@ -40,10 +40,11 @@ export function BrowserWindow() {
   }, [activeTab, scope])
 
   return (
-    <div className="night-sky relative flex h-full w-full flex-col overflow-hidden">
-      <Fog strength={0.8} />
+    <div className="haunt-screen relative flex h-full w-full flex-col overflow-clip bg-void">
+      <Cobweb corner="tl" size={150} className="z-[3] !text-paper/[0.13] max-sm:hidden" />
+      <Cobweb corner="tr" size={120} className="z-[3] !text-paper/[0.13] max-sm:hidden" />
       {/* After 00:00 every puzzle action is switched off: the chrome and the levels go inert. */}
-      <div inert={!live} className="relative z-20">
+      <div inert={!live} className="relative z-20 flex-none border-b border-chrl bg-chrome">
         <TabStrip />
         <motion.div animate={ending ? { opacity: 0, y: -10 } : { opacity: 1, y: 0 }} transition={fall(0.75)}>
           <Toolbar ref={addressRef} />
@@ -57,7 +58,7 @@ export function BrowserWindow() {
         ref={scope}
         animate={ending ? { opacity: 0, y: 14 } : { opacity: 1, y: 0 }}
         transition={fall(0.1)}
-        className="scanlines relative min-h-0 flex-1 overflow-y-auto scrollbar-thin"
+        className="relative z-[2] min-h-0 flex-1 overflow-y-auto scrollbar-thin"
       >
         {/* runId as key: Restart remounts every level, wiping all local puzzle state. */}
         <div inert={!live} hidden={status === 'timeout'}>

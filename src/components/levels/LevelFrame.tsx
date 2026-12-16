@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowRight, Check, Diamond, Lightbulb, X } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { useCallback, useState, type ReactNode } from 'react'
 import { HINTS, LEVELS, type LevelId } from '@/game/content'
 import { useLevelKeys } from '@/game/hooks'
@@ -40,30 +40,27 @@ export function LevelFrame({
   children: ReactNode
 }) {
   return (
-    <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
-      <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)] lg:gap-x-14">
+    <div className="px-[clamp(16px,3vw,44px)] pb-[clamp(16px,2.4vh,26px)] pt-[clamp(14px,2.4vh,26px)] [@media(max-height:800px)]:pt-3">
+      <div className="grid gap-[18px] lg:grid-cols-[minmax(0,1fr)_clamp(280px,27vw,400px)] lg:gap-x-[clamp(20px,3.4vw,56px)]">
         <section aria-labelledby={`puzzle-${level}`} className="min-w-0">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-            <div className="flex items-baseline gap-3">
-              <h2 id={`puzzle-${level}`} className="display text-[32px] sm:text-[44px]">
-                {puzzleTitle}
-              </h2>
-              {puzzleNote && <span className="label hidden text-[11px] text-ash sm:inline">{puzzleNote}</span>}
-            </div>
-            <ClueCount level={level} />
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3.5 gap-y-1">
+            <h2 id={`puzzle-${level}`} className="display text-[clamp(22px,2.9vw,38px)] tracking-[0.02em]">
+              {puzzleTitle}
+            </h2>
+            <ClueCount level={level} note={puzzleNote} />
           </div>
           {children}
         </section>
 
         {/* Mobile: question first, action last. Desktop: one sticky column on the right. */}
-        <aside className="contents lg:sticky lg:top-8 lg:block lg:self-start">
-          <div className="order-first lg:order-none">
-            <p className="label text-signal">{kicker}</p>
-            <h2 className="display mt-3 text-[36px] text-balance sm:text-[48px]">{question}</h2>
-            <div className="mt-4 max-w-prose text-[17px] leading-[1.6] text-ash">{story}</div>
+        <aside className="contents lg:sticky lg:top-3 lg:flex lg:flex-col lg:gap-3.5 lg:self-start">
+          <div className="order-first flex flex-col gap-2.5 lg:order-none">
+            <p className="label text-[10px] font-normal text-signal">{kicker}</p>
+            <h3 className="display text-[clamp(24px,2.5vw,32px)] leading-none tracking-[0.02em] text-balance">{question}</h3>
+            <div className="text-[14px] leading-[1.55] text-ash">{story}</div>
           </div>
 
-          <div className="order-last mt-0 space-y-4 lg:order-none lg:mt-7">
+          <div className="order-last flex flex-col gap-3.5 lg:order-none">
             {reward ?? (
               <>
                 {action}
@@ -78,14 +75,15 @@ export function LevelFrame({
   )
 }
 
-function ClueCount({ level }: { level: LevelId }) {
+function ClueCount({ level, note }: { level: LevelId; note?: string }) {
   const clues = useGame((s) => s.clues)
   const ids = LEVELS[level].clues
   const found = ids.filter((id) => clues[id]).length
   const all = found === ids.length
   return (
-    <p className={cn('label flex items-center gap-1.5 text-[11px]', all ? 'text-clear' : 'text-ash')}>
-      {all && <Check className="size-3.5" aria-hidden />}
+    <p className={cn('font-mono text-[10px] uppercase tracking-[0.16em]', all ? 'text-clear' : 'text-ash')}>
+      {note && <span className="hidden sm:inline">{note} · </span>}
+      {all && <span aria-hidden>✓ </span>}
       Clue {found} of {ids.length} found
     </p>
   )
@@ -94,17 +92,17 @@ function ClueCount({ level }: { level: LevelId }) {
 /** Wrong answer: the line shudders twice and turns red (300 ms). Never mocks, always says what to try. */
 export function FeedbackLine({ feedback }: { feedback: Feedback }) {
   return (
-    <div aria-live="polite" className="min-h-6 text-[15px] leading-relaxed">
+    <div aria-live="polite" className="min-h-[22px] text-[14px] leading-normal">
       {feedback && (
         <motion.p
           key={feedback.id}
-          animate={{ x: [0, -6, 6, -6, 6, 0] }}
+          animate={{ x: [0, -7, 6, -4, 3, 0] }}
           transition={{ duration: 0.3 }}
-          className="flex items-start gap-2.5 text-alarm"
+          className="flex items-start gap-[9px] text-alarm"
         >
-          <X className="mt-1 size-4 shrink-0" aria-hidden />
+          <span aria-hidden>✕</span>
           <span>
-            <strong className="font-semibold">{feedback.lead ?? 'Nothing happens.'}</strong> {feedback.text}{' '}
+            <b className="font-semibold">{feedback.lead ?? 'Nothing happens.'}</b> {feedback.text}{' '}
             <span className="text-ash">Your fragments are safe.</span>
           </span>
         </motion.p>
@@ -133,10 +131,10 @@ function HintBlock({ level, onCheck }: { level: LevelId; onCheck?: () => void })
   const visible = shown && open
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-3">
       {!solved && (
-        <Button variant="hint" className="w-full" onClick={onHint} aria-expanded={visible} aria-controls={`hint-${level}`}>
-          <Lightbulb aria-hidden /> {shown ? (visible ? 'Hide hint' : 'Show hint') : 'Hint'} <KeyCap>H</KeyCap>
+        <Button variant="hint" className="self-start" onClick={onHint} aria-expanded={visible} aria-controls={`hint-${level}`}>
+          <span aria-hidden>☼</span> {shown ? (visible ? 'Hide hint' : 'Show hint') : 'Hint'} <KeyCap className="font-normal">H</KeyCap>
         </Button>
       )}
       <AnimatePresence initial={false}>
@@ -144,19 +142,17 @@ function HintBlock({ level, onCheck }: { level: LevelId; onCheck?: () => void })
           <motion.div
             id={`hint-${level}`}
             key="hint"
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.25 }}
             role="note"
             aria-label="Hint"
-            className="border-l-2 border-flare bg-[#22160f] px-5 py-4"
+            className="border-l-[3px] border-flare bg-flare/10 px-4 py-[13px]"
           >
-            <p className="label flex items-center gap-2 text-[11px] text-flare">
-              <Lightbulb className="size-3.5" aria-hidden /> Hint, optional
-            </p>
-            <p className="mt-2 text-[16px] leading-relaxed text-paper">{HINTS[level]}</p>
-            <p className="mt-2 text-xs text-ash">Esc closes it.</p>
+            <p className="label mb-1.5 text-[9px] font-normal tracking-[0.18em] text-flare">Hint, optional</p>
+            <p className="text-[14px] leading-[1.55] text-paper">{HINTS[level]}</p>
+            <p className="mt-1.5 text-xs text-ash">Esc closes it.</p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -164,7 +160,7 @@ function HintBlock({ level, onCheck }: { level: LevelId; onCheck?: () => void })
   )
 }
 
-/** Correct: the fragment is yours. It drops in like a slip of paper, then one clear next step. */
+/** Correct: the fragment is yours. It lands in its box, then one clear next step. */
 export function Reward({
   letter,
   label,
@@ -178,29 +174,28 @@ export function Reward({
   next: string
   onNext: () => void
 }) {
+  const a = letter === 'A'
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} role="status" className="space-y-4">
-      <div className="border-t border-clear pt-3">
-        <p className="label flex items-center gap-2 text-clear">
-          <Check className="size-4" aria-hidden /> Correct
-        </p>
-        <p className="mt-1.5 text-lg text-paper">Fragment {letter} is yours.</p>
-      </div>
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} role="status" className="flex flex-col gap-3.5">
+      <p className="flex gap-[9px] text-[14px] leading-normal text-clear">
+        <span aria-hidden>✓</span>
+        <span>
+          <b className="font-semibold">Fragment {letter} is yours.</b> {a ? 'The second tab unlocks.' : 'The last tab unlocks.'}
+        </span>
+      </p>
       <motion.div
-        initial={{ opacity: 0, y: -16, rotate: -5 }}
-        animate={{ opacity: 1, y: 0, rotate: -1.5 }}
+        initial={{ opacity: 0, y: -16, rotate: -4 }}
+        animate={{ opacity: 1, y: 0, rotate: -1.4 }}
         transition={{ type: 'spring', stiffness: 220, damping: 16, delay: 0.1 }}
-        className="paper-slip relative px-5 py-4"
+        className="paper-slip max-w-[330px] px-[17px] py-[15px]"
       >
-        <span className="absolute -top-2 left-1/2 h-4 w-14 -translate-x-1/2 rotate-[3deg] bg-paper/60 shadow-sm" aria-hidden />
-        <p className="label flex items-center gap-1.5 text-[11px] text-void/70">
-          {letter === 'A' ? <Diamond className="size-3" strokeWidth={2.5} /> : <span className="inline-block size-3 rounded-full border-2 border-current" />}
-          Fragment {letter}
+        <p className="label mb-2 text-[9px] font-normal tracking-[0.18em] text-[#6b5f4f]">
+          {a ? '◇' : '◯'} Fragment {letter}
         </p>
-        <p className="mt-1 font-mono text-[32px] font-medium leading-tight tracking-[0.14em]">{label}</p>
+        <p className="font-mono text-[30px] font-medium leading-tight tracking-[0.14em]">{label}</p>
       </motion.div>
-      <p className="text-[15px] leading-relaxed text-ash">{caption} It stays pinned at the top.</p>
-      <Button onClick={onNext} className="w-full" autoFocus>
+      <p className="text-[14px] leading-[1.55] text-ash">{caption} It stays pinned at the top.</p>
+      <Button onClick={onNext} className="self-start" autoFocus>
         {next} <ArrowRight aria-hidden />
       </Button>
     </motion.div>

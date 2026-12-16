@@ -85,14 +85,14 @@ export function CodeField({
 
   return (
     <fieldset disabled={disabled} className="min-w-0">
-      <legend id={`${id}-label`} className="label mb-3 text-ash">
+      <legend id={`${id}-label`} className="label mb-1 text-[10px] font-normal text-ash">
         {label}
       </legend>
       <motion.div
         key={wrongKey ?? 'ok'}
         animate={wrong ? { x: [0, -6, 6, -6, 6, 0] } : undefined}
         transition={{ duration: 0.3 }}
-        className="flex gap-3 sm:gap-4"
+        className="flex gap-3"
       >
         {Array.from({ length }, (_, i) => (
           <input
@@ -119,9 +119,9 @@ export function CodeField({
             maxLength={1}
             aria-label={`${label}, ${kind} ${i + 1} of ${length}`}
             className={cn(
-              'display h-[76px] w-16 min-w-0 border-b-2 bg-transparent text-center text-[52px] text-paper caret-signal transition-colors sm:w-[72px]',
-              'focus:bg-paper/[0.04]',
-              wrong ? 'border-alarm' : value[i] ? 'border-paper/70' : 'border-signal',
+              'display h-[76px] w-[62px] min-w-0 border-b-2 bg-transparent p-0 text-center text-[46px] text-paper caret-signal outline-none transition-colors',
+              'focus:border-signal focus:bg-paper/[0.04] focus-visible:outline-none',
+              wrong ? 'border-alarm' : 'border-paper/50',
               'disabled:border-line disabled:text-faint',
             )}
           />

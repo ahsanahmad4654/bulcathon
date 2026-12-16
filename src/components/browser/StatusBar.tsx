@@ -9,14 +9,16 @@ export function StatusBar() {
   const found = Object.values(clues).filter(Boolean).length
 
   return (
-    <div className="flex h-9 shrink-0 items-center gap-3 border-t border-line bg-void px-4 font-mono text-xs text-ash sm:px-6">
+    <div className="relative z-[2] flex h-8 shrink-0 items-center gap-3 border-t border-chrl bg-chrome/80 px-4 font-mono text-xs text-ash sm:px-[clamp(16px,3vw,44px)]">
       {/* The lime dot: you, still inside. */}
       <span className="size-2 shrink-0 rounded-full bg-signal" aria-hidden />
       <p className="min-w-0 flex-1 truncate" aria-live="polite">
         <span className="sr-only">{loop.text}</span>
         <Typewriter key={loop.id} text={loop.text} />
       </p>
-      <span className="hidden shrink-0 text-faint sm:inline">clues found: {found} / {TOTAL_CLUES}</span>
+      <span className="hidden shrink-0 text-faint sm:inline">
+        clues found: {found} / {TOTAL_CLUES}
+      </span>
     </div>
   )
 }

@@ -1,81 +1,122 @@
-import { ArrowLeft, ArrowRight, Ban, Download, FileText, House, Image, Maximize2, Minimize2, Puzzle, RotateCw, Volume2, VolumeX } from 'lucide-react'
-import { forwardRef, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Ban,
+  Download,
+  EllipsisVertical,
+  FileText,
+  House,
+  Image,
+  Maximize2,
+  Minimize2,
+  Puzzle,
+  RotateCw,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
+import { forwardRef } from 'react'
+import { toast } from 'sonner'
+import { BOOKMARKS, BOOKMARKS_SCRAMBLED } from '@/game/content'
 import { useGame } from '@/game/store'
+import { ThemePill } from '@/components/screens/IntroScreen'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tip } from '@/components/ui/tooltip'
 import { fullscreenSupported, toggleFullscreen, useIsFullscreen } from '@/lib/fullscreen'
 import { cn } from '@/lib/utils'
 import { AddressBar } from './AddressBar'
 
-const NAV_LINES = {
-  back: ['back to where? there is only here.', 'the history goes nowhere.'],
-  forward: ['there is no forward. only more.', 'forward leads back here.'],
-  reload: ['same page. it is always the same page.', 'reloading will not reload you out.'],
-  home: ['you are home.', 'deadlink://home is the only home.'],
+const NAV: Record<'back' | 'forward' | 'reload' | 'home', [string, string]> = {
+  back: ['There is nothing behind you.', 'The history goes nowhere.'],
+  forward: ['There is no forward.', 'Only more of this.'],
+  reload: ['Reloaded.', 'The same page came back.'],
+  home: ['This is the home page now.', 'deadlink://home is the only home.'],
 }
 
-function ToolButton({ label, className, ...props }: React.ComponentProps<'button'> & { label: string }) {
+const navBtn =
+  'grid size-8 shrink-0 place-items-center rounded-full text-ash outline-offset-[-2px] transition-colors hover:bg-paper/[0.12] hover:text-paper disabled:opacity-35 [@media(max-height:800px)]:size-7'
+
+function NavButton({ label, className, ...props }: React.ComponentProps<'button'> & { label: string }) {
   return (
     <Tip label={label}>
-      <button
-        aria-label={label}
-        className={cn(
-          'relative grid size-10 shrink-0 place-items-center text-ash outline-offset-[-2px] transition-colors hover:bg-paper/[0.07] hover:text-paper disabled:opacity-40',
-          className,
-        )}
-        {...props}
-      />
+      <button aria-label={label} className={cn(navBtn, className)} {...props} />
     </Tip>
   )
 }
 
+/** Rows 2 and 3 of the fake browser: navigation that loops, the address bar trap, and the saved errors. */
 export const Toolbar = forwardRef<HTMLInputElement>(function Toolbar(_, addressRef) {
-  const say = useGame((s) => s.say)
   const glitchNow = useGame((s) => s.glitchNow)
   const muted = useGame((s) => s.muted)
   const toggleMute = useGame((s) => s.toggleMute)
+  const theme = useGame((s) => s.theme)
+  const toggleTheme = useGame((s) => s.toggleTheme)
   const runId = useGame((s) => s.runId)
   const isFullscreen = useIsFullscreen()
-  const [counts, setCounts] = useState({ back: 0, forward: 0, reload: 0, home: 0 })
 
-  const loopBack = (kind: keyof typeof NAV_LINES) => {
+  const loopBack = (kind: keyof typeof NAV) => {
     glitchNow()
-    say(NAV_LINES[kind][counts[kind] % NAV_LINES[kind].length])
-    setCounts((c) => ({ ...c, [kind]: c[kind] + 1 }))
+    toast(NAV[kind][0], { description: NAV[kind][1] })
   }
 
   return (
-    <div className="flex h-12 items-center gap-0.5 border-b border-line bg-night px-1.5 sm:gap-1 sm:px-3">
-      <ToolButton label="Back" onClick={() => loopBack('back')}>
-        <ArrowLeft className="size-[18px]" />
-      </ToolButton>
-      <ToolButton label="Forward" onClick={() => loopBack('forward')} className="hidden sm:grid">
-        <ArrowRight className="size-[18px]" />
-      </ToolButton>
-      <ToolButton label="Reload" onClick={() => loopBack('reload')} className="hidden sm:grid">
-        <RotateCw className="size-[17px]" />
-      </ToolButton>
-      <ToolButton label="Home" onClick={() => loopBack('home')} className="hidden md:grid">
-        <House className="size-[18px]" />
-      </ToolButton>
+    <>
+      <div className="flex items-center gap-1 bg-chrome-2 px-2 py-[7px] sm:gap-1.5 sm:px-3 [@media(max-height:800px)]:py-[5px]">
+        <NavButton label="Back" onClick={() => loopBack('back')}>
+          <ArrowLeft className="size-4" />
+        </NavButton>
+        <NavButton label="Forward" onClick={() => loopBack('forward')} className="hidden sm:grid">
+          <ArrowRight className="size-4" />
+        </NavButton>
+        <NavButton label="Reload" onClick={() => loopBack('reload')} className="hidden sm:grid">
+          <RotateCw className="size-4" />
+        </NavButton>
+        <NavButton label="Home" onClick={() => loopBack('home')} className="hidden md:grid">
+          <House className="size-4" />
+        </NavButton>
 
-      <div className="mx-1 min-w-0 flex-1 sm:mx-2">
-        <AddressBar key={runId} ref={addressRef} />
+        <div className="mx-1 min-w-0 flex-1">
+          <AddressBar key={runId} ref={addressRef} />
+        </div>
+
+        <ThemePill theme={theme} onToggle={toggleTheme} className="ml-1 hidden md:inline-flex" />
+        <DownloadsMenu />
+        <ExtensionsMenu />
+        <NavButton label={muted ? 'Unmute sound' : 'Mute sound'} onClick={toggleMute}>
+          {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+        </NavButton>
+        {fullscreenSupported() && (
+          <NavButton label={isFullscreen ? 'Exit full screen' : 'Full screen'} onClick={toggleFullscreen} className="hidden sm:grid">
+            {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+          </NavButton>
+        )}
+        <NavButton label="Menu" onClick={() => toast('The menu is not responding.', { description: 'Nothing in this browser closes.' })}>
+          <EllipsisVertical className="size-4" />
+        </NavButton>
       </div>
-
-      <DownloadsMenu />
-      <ExtensionsMenu />
-      <ToolButton label={muted ? 'Unmute sound' : 'Mute sound'} onClick={toggleMute}>
-        {muted ? <VolumeX className="size-[18px]" /> : <Volume2 className="size-[18px]" />}
-      </ToolButton>
-      {fullscreenSupported() && (
-        <ToolButton label={isFullscreen ? 'Exit full screen' : 'Full screen'} onClick={toggleFullscreen} className="hidden sm:grid">
-          {isFullscreen ? <Minimize2 className="size-[17px]" /> : <Maximize2 className="size-[17px]" />}
-        </ToolButton>
-      )}
-    </div>
+      <Marks />
+    </>
   )
 })
+
+/** The bookmarks bar: the same seven saved errors you sort in level 2. */
+function Marks() {
+  const pop = () => toast('Saved errors.', { description: 'Sort them in level 2 to read the word.' })
+  const title = (id: string) => BOOKMARKS.find((b) => b.id === id)?.title ?? id
+  const mk = 'flex h-7 shrink-0 items-center gap-[7px] whitespace-nowrap rounded-md px-2.5 text-xs text-ash hover:bg-paper/10 hover:text-paper'
+  return (
+    <div className="hidden items-center gap-[3px] overflow-hidden border-t border-chrl bg-chrome-2 px-3 pb-[7px] pt-[5px] md:flex [@media(max-height:800px)]:!hidden">
+      <button onClick={pop} className={mk}>
+        <span className="block size-[11px] rounded-t-[2px] bg-flare" aria-hidden /> Ways out
+      </button>
+      {BOOKMARKS_SCRAMBLED.map((id) => (
+        <button key={id} onClick={pop} className={mk}>
+          <span className="block size-[11px] rounded-[2px] bg-deep" aria-hidden /> {title(id)}
+        </button>
+      ))}
+      <span className="shrink-0 px-2.5 text-xs text-ash opacity-60">+ 41 more</span>
+    </div>
+  )
+}
 
 /* ───────────── Downloads and Extensions: flavour only. The clues all live on the pages. ───────────── */
 
@@ -98,11 +139,8 @@ function DownloadsMenu() {
     <Popover>
       <Tip label="Downloads">
         <PopoverTrigger asChild>
-          <button
-            aria-label="Downloads"
-            className="relative grid size-10 shrink-0 place-items-center text-ash outline-offset-[-2px] transition-colors hover:bg-paper/[0.07] hover:text-paper"
-          >
-            <Download className="size-[18px]" />
+          <button aria-label="Downloads" className={cn(navBtn, 'hidden sm:grid')}>
+            <Download className="size-4" />
           </button>
         </PopoverTrigger>
       </Tip>
@@ -123,11 +161,8 @@ function ExtensionsMenu() {
     <Popover>
       <Tip label="Extensions">
         <PopoverTrigger asChild>
-          <button
-            aria-label="Extensions"
-            className="relative grid size-10 shrink-0 place-items-center text-ash outline-offset-[-2px] transition-colors hover:bg-paper/[0.07] hover:text-paper"
-          >
-            <Puzzle className="size-[18px]" />
+          <button aria-label="Extensions" className={cn(navBtn, 'hidden sm:grid')}>
+            <Puzzle className="size-4" />
           </button>
         </PopoverTrigger>
       </Tip>

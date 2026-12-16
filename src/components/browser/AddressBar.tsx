@@ -41,19 +41,32 @@ export const AddressBar = forwardRef<HTMLInputElement>(function AddressBar(_, re
       <form
         onSubmit={onSubmit}
         className={cn(
-          'flex h-9 items-center gap-1 border bg-void pr-1 transition-colors',
-          focused ? 'border-paper' : ghosting ? 'border-lilac/70' : 'border-line hover:border-line-strong',
+          'relative flex h-[34px] items-center gap-1.5 rounded-[17px] border bg-void pl-1 pr-1 transition-colors [@media(max-height:800px)]:h-[30px]',
+          focused ? 'border-paper/60' : ghosting ? 'border-lilac/70' : 'border-transparent hover:border-chrl',
         )}
       >
         <SiteInfo />
         <label htmlFor="address" className="sr-only">
           Address bar. Type an address and press Enter.
         </label>
+        {/* The shown address: the scheme in ash, the path in paper. Typing replaces it. */}
+        {!focused && !value && (
+          <span
+            aria-hidden
+            className={cn(
+              'pointer-events-none absolute left-10 right-10 truncate font-mono text-[12.5px] sm:right-24',
+              ghosting ? 'text-lilac' : 'text-paper',
+            )}
+          >
+            <span className={ghosting ? 'text-lilac/70' : 'text-ash'}>deadlink://</span>
+            {(ghosting ? ghostUrl! : url).replace(/^deadlink:\/\//, '')}
+          </span>
+        )}
         <input
           ref={ref}
           id="address"
           value={value}
-          placeholder={ghosting ? ghostUrl : url}
+          placeholder={focused ? (ghosting ? ghostUrl! : url) : ''}
           onChange={(e) => setValue(e.target.value)}
           onFocus={(e) => {
             setFocused(true)
@@ -64,23 +77,24 @@ export const AddressBar = forwardRef<HTMLInputElement>(function AddressBar(_, re
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
-          className={cn(
-            'h-full min-w-0 flex-1 bg-transparent px-1 font-mono text-sm text-paper outline-none placeholder:text-ash',
-            ghosting && 'placeholder:text-lilac',
-          )}
+          aria-describedby="address-now"
+          className="h-full min-w-0 flex-1 bg-transparent px-1 font-mono text-[12.5px] text-paper outline-none placeholder:text-ash"
         />
+        <span id="address-now" className="sr-only">
+          Current address: {ghosting ? ghostUrl : url}
+        </span>
         {ghosting && (
           <span className="label hidden shrink-0 items-center gap-1 pr-1 text-[10px] text-lilac sm:flex" aria-hidden>
             <History className="size-3" /> Replay
           </span>
         )}
-        <kbd className="hidden border border-line px-1.5 py-0.5 font-mono text-[10px] text-faint md:inline" aria-hidden>
+        <kbd className="hidden rounded border border-chrl px-1.5 py-0.5 font-mono text-[10px] text-faint lg:inline" aria-hidden>
           Ctrl L
         </kbd>
         <button
           type="submit"
           aria-label="Go"
-          className="grid size-7 place-items-center text-ash outline-offset-[-2px] hover:bg-paper/10 hover:text-paper"
+          className="grid size-7 place-items-center rounded-full text-ash outline-offset-[-2px] hover:bg-paper/10 hover:text-paper"
         >
           <CornerDownLeft className="size-3.5" />
         </button>
@@ -95,7 +109,7 @@ export const AddressBar = forwardRef<HTMLInputElement>(function AddressBar(_, re
               animate={{ opacity: 1, y: 0, x: [0, -5, 5, -5, 5, 0] }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.3 }}
-              className="flex items-start gap-2.5 border border-alarm/60 border-l-2 border-l-alarm bg-night px-3.5 py-2.5 text-sm text-alarm shadow-2xl"
+              className="flex items-start gap-2.5 border border-alarm/60 border-l-2 border-l-alarm bg-void/95 px-3.5 py-2.5 text-sm text-alarm shadow-[0_14px_40px_rgba(0,0,0,0.6)]"
             >
               <X className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>
@@ -124,9 +138,9 @@ function SiteInfo() {
       <PopoverTrigger asChild>
         <button
           aria-label="View site information"
-          className="relative grid h-full w-9 shrink-0 place-items-center border-r border-line text-ash outline-offset-[-2px] transition-colors hover:bg-paper/10"
+          className="relative grid size-7 shrink-0 place-items-center rounded-full text-alarm outline-offset-[-2px] transition-colors hover:bg-paper/10"
         >
-          <Lock className="size-4" />
+          <Lock className="size-3.5" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="space-y-3">

@@ -8,23 +8,24 @@ import { cn } from '@/lib/utils'
  * Controls are 56 px tall, 44 px at the least.
  */
 const buttonVariants = cva(
-  'label inline-flex select-none items-center justify-center gap-3 whitespace-nowrap rounded-none transition-colors duration-150 disabled:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+  'label inline-flex select-none items-center justify-center gap-3 whitespace-nowrap rounded-none transition-all duration-200 disabled:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
         /** Lime: the one thing to do next. */
-        primary: 'bg-signal text-void hover:bg-[#d6f86a] active:bg-[#b7e01f] disabled:bg-transparent disabled:text-faint disabled:border disabled:border-line-strong',
+        primary:
+          'glow-go bg-signal text-[13px] text-void disabled:bg-transparent disabled:text-faint disabled:border disabled:border-line-strong',
         /** Hairline paper outline. */
-        outline: 'border border-paper/45 text-paper hover:border-paper hover:bg-paper/[0.06] disabled:text-faint disabled:border-line',
+        outline: 'border border-paper/45 text-[12px] text-paper hover:border-paper hover:bg-paper/[0.08] disabled:text-faint disabled:border-line',
         /** Flare: hints only. */
-        hint: 'border border-flare/80 text-flare hover:bg-flare/10 disabled:opacity-60',
+        hint: 'border border-flare text-[12px] tracking-[0.16em] text-flare hover:bg-flare/[0.14] disabled:opacity-60',
         ghost: 'text-ash hover:text-paper hover:bg-paper/[0.05] disabled:opacity-50',
         /** Paper fill: used for dark-pattern bait inside the fake pages. */
         paper: 'bg-paper text-void hover:bg-white disabled:opacity-50',
       },
       size: {
         sm: 'h-11 px-4 text-xs',
-        md: 'h-14 px-7',
+        md: 'h-[52px] px-6',
         icon: 'size-11 tracking-normal',
       },
     },

@@ -6,6 +6,7 @@ import { setMuted, sfx } from './sfx'
 export type LogKind = 'clue' | 'hint' | 'wrong' | 'solve' | 'escape'
 export type LogEntry = { remaining: number; text: string; kind: LogKind }
 export type { ClueId }
+export type Theme = 'haunt' | 'snow'
 
 type Flags = Record<LevelId, boolean>
 const noFlags = (): Flags => ({ 1: false, 2: false, 3: false })
@@ -31,6 +32,9 @@ type RunState = {
 type Store = RunState & {
   runId: number
   muted: boolean
+  /** Haunted (grain, bats, whispers) or Midnight (snow, horror off). */
+  theme: Theme
+  toggleTheme: () => void
   /** The intro video plays once per visit; Restart goes straight to the Start page. */
   introSeen: boolean
   setIntroSeen: (seen: boolean) => void
@@ -96,6 +100,17 @@ const savedMute = (() => {
 })()
 setMuted(savedMute)
 
+const THEME_KEY = 'deadlink:theme'
+const savedTheme: Theme = (() => {
+  try {
+    return globalThis.localStorage?.getItem(THEME_KEY) === 'snow' ? 'snow' : 'haunt'
+  } catch {
+    return 'haunt'
+  }
+})()
+const applyTheme = (theme: Theme) => globalThis.document?.documentElement.setAttribute('data-theme', theme)
+applyTheme(savedTheme)
+
 export const useGame = create<Store>((set, get) => {
   /** Validates against the real clock right now; flips to timeout if the deadline has passed. */
   const guard = (): boolean => {
@@ -135,6 +150,17 @@ export const useGame = create<Store>((set, get) => {
     ...fresh(),
     runId: 0,
     muted: savedMute,
+    theme: savedTheme,
+    toggleTheme: () => {
+      const theme: Theme = get().theme === 'haunt' ? 'snow' : 'haunt'
+      applyTheme(theme)
+      set({ theme })
+      try {
+        localStorage.setItem(THEME_KEY, theme)
+      } catch {
+        /* the choice just lasts this visit */
+      }
+    },
     introSeen: false,
     setIntroSeen: (introSeen) => set({ introSeen }),
 

@@ -142,7 +142,7 @@ export function Level1History() {
         currentText={current ? `${current.time}  ${PAGE[current.page].url}` : 'Press play. The tab kept a recording.'}
       />
       <HistoryList step={solved ? LAST : step} solved={solved} />
-      <details className="group mt-4 border-t border-line pt-3 text-sm text-ash">
+      <details className="group mt-3 text-sm text-ash">
         <summary className="label flex min-h-11 cursor-pointer items-center gap-2 text-[11px] hover:text-paper">
           <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
           Replay transcript, as text
@@ -178,7 +178,7 @@ function ReplayTape({
 }) {
   const done = step === LAST
   return (
-    <div className="mb-5 border border-lilac/40 bg-[rgb(183_156_255/0.04)] p-3 sm:p-4">
+    <div className="mb-3.5 border border-lilac/40 bg-lilac/[0.04] p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="label flex items-center gap-2 text-[11px] text-lilac">
           <span className={cn('inline-block size-2 rounded-full border-2 border-current', playing && 'bg-lilac')} aria-hidden />
@@ -249,7 +249,7 @@ function HistoryList({ step, solved }: { step: number; solved: boolean }) {
   }, [current])
 
   return (
-    <ol ref={listRef} className="relative border-t border-line" aria-label="Browsing history">
+    <ol ref={listRef} className="relative flex flex-col gap-[3px]" aria-label="Browsing history">
       {HISTORY_PAGES.map((p) => {
         const visits = visitsUpTo(p.id, step)
         const here = p.id === current
@@ -260,15 +260,16 @@ function HistoryList({ step, solved }: { step: number; solved: boolean }) {
               rowRefs.current[p.id] = el
             }}
             className={cn(
-              'grid min-h-[68px] grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-l-2 border-b-line px-3 transition-colors duration-200 sm:grid-cols-[4rem_minmax(0,1fr)_auto] sm:px-5',
-              here ? 'border-l-lilac bg-[rgb(183_156_255/0.07)]' : 'border-l-transparent',
-              solved && p.exit && 'border-l-signal bg-paper/[0.03]',
+              'grid min-h-[52px] grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3 border border-transparent bg-paper/[0.035] px-3 py-1.5 transition-colors duration-200 sm:gap-4 sm:px-4',
+              p.exit && 'border-l-2 border-l-signal/45',
+              here && 'border-lilac/50 bg-lilac/[0.08]',
+              solved && p.exit && 'border-signal/40 bg-signal/[0.08]',
             )}
           >
-            <span className="font-mono text-sm tabular-nums text-ash">{p.time}</span>
-            <span className="min-w-0 py-2">
-              <span className="block truncate text-[17px] font-semibold">{p.title}</span>
-              <span className="block truncate font-mono text-[13px] text-ash">{p.url}</span>
+            <span className="font-mono text-xs tabular-nums text-ash">{p.time}</span>
+            <span className="min-w-0 py-1">
+              <span className="block truncate text-[15px] font-semibold">{p.title}</span>
+              <span className="mt-0.5 block truncate font-mono text-[11px] text-ash">{p.url}</span>
             </span>
             <Tally visits={visits} exit={p.exit} solved={solved} replayed={step > 0} />
           </li>
@@ -302,12 +303,12 @@ function HistoryList({ step, solved }: { step: number; solved: boolean }) {
 function Tally({ visits, exit, solved, replayed }: { visits: number; exit: boolean; solved: boolean; replayed: boolean }) {
   if (solved && exit) {
     return (
-      <span className="flex items-center gap-1.5 text-sm font-semibold text-signal">
+      <span className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-signal">
         <TriangleAlert className="size-4" aria-hidden /> Visited {visits} times
       </span>
     )
   }
-  if (!replayed) return <span className="text-sm text-faint">Not replayed</span>
+  if (!replayed) return <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-ash">{exit ? 'Look closer' : 'Not an exit'}</span>
   return (
     <span className="flex items-center gap-2">
       <span className="sr-only">Visited {visits} {visits === 1 ? 'time' : 'times'} so far</span>
