@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { COOKIES, HISTORY_SCRAMBLED, HISTORY_SOLUTION, TOTAL_MS } from './content'
-import { caesar, canAct, checkCookies, checkExit, checkHistory, formatClock, getEnding, normaliseAddress, remainingMs } from './rules'
+import { BOOKMARKS, BOOKMARKS_SCRAMBLED, FRAGMENT_A, FRAGMENT_B, GHOST_REPLAY, HISTORY_PAGES, KILL_CODE, TOTAL_MS } from './content'
+import { canAct, checkBookmarks, checkKillCode, checkVisits, formatClock, getEnding, remainingMs, visitsUpTo } from './rules'
 
 describe('clock', () => {
   it('shows 05:00 before the run starts and counts down from the deadline', () => {
@@ -23,61 +23,59 @@ describe('canAct: late submissions can never win', () => {
   })
 })
 
-describe('level 1: history order', () => {
+describe('level 1: the ghost replay', () => {
+  it('visits Exit 1 four times, Exit 2 twice and Exit 3 three times', () => {
+    expect(['exit1', 'exit2', 'exit3'].map((p) => visitsUpTo(p)).join('')).toBe('423')
+  })
+  it('every replay step points at a page in the history', () => {
+    const ids = HISTORY_PAGES.map((p) => p.id)
+    expect(GHOST_REPLAY.every((s) => ids.includes(s.page))).toBe(true)
+  })
+  it('counts only the steps played so far', () => {
+    expect(visitsUpTo('exit1', 0)).toBe(0)
+    expect(visitsUpTo('exit1', 4)).toBe(2)
+  })
+  it('accepts 423 and explains near misses', () => {
+    expect(checkVisits('423').ok).toBe(true)
+    expect(checkVisits('4 2 3').ok).toBe(true)
+    expect(checkVisits('324').message).toMatch(/wrong order/)
+    expect(checkVisits('422').message).toMatch(/Only the exits count/)
+    expect(checkVisits('42').ok).toBe(false)
+  })
+})
+
+describe('level 2: bookmarks', () => {
   it('starts scrambled with nothing accidentally solved', () => {
-    expect(checkHistory(HISTORY_SCRAMBLED).ok).toBe(false)
+    expect(checkBookmarks(BOOKMARKS_SCRAMBLED).ok).toBe(false)
   })
-  it('accepts only the chronological order, which spells SHIFT', () => {
-    const order = HISTORY_SOLUTION.map((e) => e.id)
-    expect(checkHistory(order).ok).toBe(true)
-    expect(HISTORY_SOLUTION.map((e) => e.title[0]).join('')).toBe('SHIFT')
+  it('accepts only the saved-time order, which spells SUNRISE', () => {
+    expect(checkBookmarks(BOOKMARKS.map((b) => b.id)).ok).toBe(true)
+    expect(BOOKMARKS.map((b) => b.title[0]).join('')).toBe(FRAGMENT_B.label)
+    const times = BOOKMARKS.map((b) => b.savedAt)
+    expect([...times].sort()).toEqual(times)
   })
-  it('reports how many pages are in the right place', () => {
-    const r = checkHistory(['search', 'help', 'forum', 'inbox', 'trash'])
-    expect(r.ok).toBe(false)
-    expect(r.inPlace).toBe(3)
-  })
-})
-
-describe('level 2: cookies', () => {
-  const solution = Object.fromEntries(COOKIES.map((c) => [c.id, !c.tracker]))
-  it('accepts trackers off + essentials on', () => {
-    expect(checkCookies(solution).ok).toBe(true)
-  })
-  it('rejects the default (everything on) and counts the trackers left', () => {
-    const r = checkCookies(Object.fromEntries(COOKIES.map((c) => [c.id, true])))
-    expect(r.ok).toBe(false)
-    expect(r.trackersOn).toHaveLength(4)
-  })
-  it('rejects turning off an essential cookie, even if trackers are off', () => {
-    const r = checkCookies({ ...solution, sid: false })
-    expect(r.ok).toBe(false)
-    expect(r.essentialsOff).toEqual(['sid'])
-  })
-  it('the disguised tracker "theme" must also go', () => {
-    const r = checkCookies({ ...solution, theme: true })
-    expect(r.ok).toBe(false)
-    expect(r.trackersOn).toEqual(['theme'])
+  it('reports how many are in the right place', () => {
+    const order = BOOKMARKS.map((b) => b.id)
+    ;[order[0], order[1]] = [order[1], order[0]]
+    expect(checkBookmarks(order).inPlace).toBe(5)
   })
 })
 
-describe('level 3: the exit', () => {
-  it('RIIOLQH shifted back 3 is OFFLINE', () => {
-    expect(caesar('RIIOLQH', -3)).toBe('OFFLINE')
-  })
-  it('normalises what players type', () => {
-    expect(normaliseAddress('  LOOP://Offline/ ')).toBe('offline')
-    expect(normaliseAddress('https://www.offline')).toBe('offline')
+describe('level 3: the kill code', () => {
+  it('letters 4, 2 and 3 of SUNRISE spell RUN', () => {
+    const word = FRAGMENT_B.label
+    expect([...FRAGMENT_A.value].map((d) => word[Number(d) - 1]).join('')).toBe(KILL_CODE)
   })
   it('requires both fragments', () => {
-    expect(checkExit('offline', true, false).ok).toBe(false)
-    expect(checkExit('offline', false, true).ok).toBe(false)
-    expect(checkExit('offline', true, true).ok).toBe(true)
+    expect(checkKillCode('run', true, false).ok).toBe(false)
+    expect(checkKillCode('run', false, true).ok).toBe(false)
+    expect(checkKillCode('run', true, true).ok).toBe(true)
   })
   it('gives useful feedback for near misses', () => {
-    expect(checkExit('riiolqh', true, true).message).toMatch(/still encrypted/)
-    expect(checkExit('qwertyu', true, true).message).toMatch(/Check each letter/)
-    expect(checkExit(caesar('riiolqh', 3), true, true).message).toMatch(/shifted forward/)
+    expect(checkKillCode('urn', true, true).message).toMatch(/wrong order/)
+    expect(checkKillCode('sun', true, true).message).toMatch(/first three letters/)
+    expect(checkKillCode('inr', true, true).message).toMatch(/Count from 1/)
+    expect(checkKillCode('xyz', true, true).message).toMatch(/order Fragment A says/)
   })
 })
 

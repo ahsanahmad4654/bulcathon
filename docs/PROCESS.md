@@ -113,10 +113,47 @@ touch: the intro film, the Start page, every level (with one wrong answer, the h
 the escape case file, Restart, low time (00:54) and time-up (00:00, puzzle actions switched off, `R`
 restarts). Both runs ended with no console errors.
 
+## Change we made and tested #5: three new puzzles where the browser fights back
+
+**The change.** The first three puzzles (sort the history, switch off cookies, decode a Caesar
+cipher in the address bar) felt flat, and they did not match the brand guide's level plan. We
+redesigned all three to follow the guide (History → Bookmarks → Task Manager, Fragment A = 4 2 3,
+Fragment B = SUNRISE, kill code RUN). We also gave each level a mechanic where the browser acts
+out its own trap:
+
+- **History:** a ghost cursor replays your last session. It drives the real address bar and
+  "closes" the real tab, which snaps back open each time.
+- **Bookmarks:** each of the 7 dead links hides its saved time behind its own error, acted out:
+  retry, hold, find, follow, catch, clear, renew.
+- **Task Manager:** ending a decoy process brings it back doubled. The kill code ends the run with
+  the browser shutting itself down, tab by tab.
+
+The address bar is now only part of the trap. A new shared `CodeField` follows the guide's
+answer-field design.
+
+**Bugs the screenshot runs caught, and the fixes:**
+
+- **Bookmark move buttons sat in the first column on wide screens.** The `row-start-1` class meant
+  for phones still applied, and CSS grid placed those buttons first. We added `sm:row-start-auto`.
+- **The status bar still said "clues found: x / 4"** after the clue count dropped to 3. The total
+  now comes from `TOTAL_CLUES`, which is worked out from the level data.
+- **"Saved at 09:24" wrapped onto two lines at 1280 px.** The chip no longer wraps, and its side
+  note only shows on wide screens.
+- **oxlint flagged state set inside effects.** The replay now works out "playing" from the step, and
+  the tab countdown resets in the effect cleanup.
+
+**How we tested it.** `tsc`, `oxlint` and all 19 unit tests pass, and the production build works.
+The tests were rewritten for the new rules: 423, SUNRISE and RUN are accepted; the replay gives
+exactly 4/2/3; the scrambled start is never correct; near-miss messages are specific; a late kill
+code never wins; and the address bar never wins. A Playwright script then played the whole game at
+1440×900, 1280×800 and 390×844 with touch, and once more with reduced motion. Each run included one
+wrong answer per level and the hydra respawn, and went on through the shutdown and the escape
+screen. All runs ended with no console errors.
+
 ## Test results
 
 ```
-✓ src/game/rules.test.ts  (14 tests)
-✓ src/game/store.test.ts  (5 tests)
+✓ src/game/rules.test.ts  (13 tests)
+✓ src/game/store.test.ts  (6 tests)
 Test Files  2 passed · Tests  19 passed
 ```

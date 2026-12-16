@@ -1,37 +1,56 @@
 /**
  * Tiny Web Audio synth: every sound is generated in code, so there are no audio assets or licences.
+ * All sound (these effects and the ambience in ambience.ts) goes through one master bus, so mute is one switch.
  */
 let ctx: AudioContext | null = null
+let master: GainNode | null = null
 let muted = false
 
 export function setMuted(value: boolean) {
   muted = value
+  if (ctx && master) master.gain.setTargetAtTime(value ? 0 : 1, ctx.currentTime, 0.08)
 }
 
-function ac(): AudioContext | null {
+export function isMuted() {
+  return muted
+}
+
+/** The shared context and master bus. Created on first use; browsers only allow sound after a click or key press. */
+export function audio(): { ctx: AudioContext; out: AudioNode } | null {
   if (typeof window === 'undefined') return null
   if (!ctx) {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctor) return null
     ctx = new Ctor()
+    // A gentle limiter so stacked effects and ambience never clip.
+    const limiter = ctx.createDynamicsCompressor()
+    limiter.threshold.value = -14
+    limiter.knee.value = 8
+    limiter.ratio.value = 6
+    limiter.attack.value = 0.004
+    limiter.release.value = 0.25
+    master = ctx.createGain()
+    master.gain.value = muted ? 0 : 1
+    master.connect(limiter).connect(ctx.destination)
   }
-  if (ctx.state === 'suspended') void ctx.resume()
-  return ctx
+  if (ctx.state === 'suspended' && !document.hidden) void ctx.resume()
+  return { ctx, out: master! }
 }
 
 function tone(freq: number, start: number, dur: number, type: OscillatorType = 'sine', gain = 0.06, slideTo?: number) {
-  const a = ac()
+  const a = audio()
   if (!a || muted) return
-  const t0 = a.currentTime + start
-  const osc = a.createOscillator()
-  const g = a.createGain()
+  const { ctx: c, out } = a
+  const t0 = c.currentTime + start
+  const osc = c.createOscillator()
+  const g = c.createGain()
   osc.type = type
   osc.frequency.setValueAtTime(freq, t0)
   if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur)
   g.gain.setValueAtTime(0, t0)
   g.gain.linearRampToValueAtTime(gain, t0 + 0.012)
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
-  osc.connect(g).connect(a.destination)
+  osc.connect(g).connect(out)
   osc.start(t0)
   osc.stop(t0 + dur + 0.05)
 }

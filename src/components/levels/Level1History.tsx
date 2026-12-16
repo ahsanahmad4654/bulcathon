@@ -1,207 +1,331 @@
-import {
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  TouchSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-  type Announcements,
-  type DragEndEvent,
-} from '@dnd-kit/core'
-import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers'
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { CSS } from '@dnd-kit/utilities'
-import { ArrowRight, ChevronDown, ChevronUp, GripVertical, Inbox, LifeBuoy, MessagesSquare, Search, Trash2 } from 'lucide-react'
-import { useState } from 'react'
-import { FRAGMENT_ALPHA, HISTORY_SCRAMBLED, HISTORY_SOLUTION, type HistoryEntry } from '@/game/content'
+import { motion, useReducedMotion } from 'motion/react'
+import { ArrowRight, ChevronLeft, ChevronRight, MousePointer2, Pause, Play, RotateCcw, TriangleAlert } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { FRAGMENT_A, GHOST_REPLAY, HISTORY_PAGES } from '@/game/content'
+import { visitsUpTo } from '@/game/rules'
+import { sfx } from '@/game/sfx'
 import { useGame } from '@/game/store'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { CodeField } from './CodeField'
 import { LevelFrame, Reward, type Feedback } from './LevelFrame'
 
-const BY_ID = Object.fromEntries(HISTORY_SOLUTION.map((e) => [e.id, e])) as Record<string, HistoryEntry>
-const ICONS = { search: Search, help: LifeBuoy, inbox: Inbox, forum: MessagesSquare, trash: Trash2 }
+const STEP_MS = 850
+const LAST = GHOST_REPLAY.length
+const PAGE = Object.fromEntries(HISTORY_PAGES.map((p) => [p.id, p]))
 
 export function Level1History() {
   const solved = useGame((s) => s.solved[1])
-  const submitHistory = useGame((s) => s.submitHistory)
-  const setTab = useGame((s) => s.setTab)
   const status = useGame((s) => s.status)
-  const [order, setOrder] = useState<string[]>(HISTORY_SCRAMBLED)
+  const activeTab = useGame((s) => s.activeTab)
+  const submitVisits = useGame((s) => s.submitVisits)
+  const setTab = useGame((s) => s.setTab)
+  const [step, setStep] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [code, setCode] = useState('')
+  const [wrongKey, setWrongKey] = useState<number | null>(null)
   const [feedback, setFeedback] = useState<Feedback>(null)
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 80, tolerance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  )
+  const live = status === 'playing' && activeTab === 1 && !solved
+  // The tape stops by itself at the last visit.
+  const isPlaying = playing && step < LAST
 
-  const move = (from: number, to: number) => {
-    if (to < 0 || to >= order.length || solved) return
-    setOrder((o) => arrayMove(o, from, to))
+  // The tape plays one visit at a time. It pauses when you leave the tab.
+  useEffect(() => {
+    if (!isPlaying || !live) return
+    const id = window.setInterval(() => setStep((s) => Math.min(LAST, s + 1)), STEP_MS)
+    return () => window.clearInterval(id)
+  }, [isPlaying, live])
+
+  // What a step does to the browser itself: the ghost's address shows in the address bar,
+  // and every exit "closes" the tab, which snaps straight back open.
+  const prevStep = useRef(0)
+  useEffect(() => {
+    const { setGhostUrl, ghostClose, revealClue } = useGame.getState()
+    const forward = step > prevStep.current
+    prevStep.current = step
+    if (step === 0 || solved) {
+      setGhostUrl(null)
+      return
+    }
+    const page = PAGE[GHOST_REPLAY[step - 1].page]
+    setGhostUrl(page.url)
+    if (forward) {
+      sfx.click()
+      if (page.exit) ghostClose()
+    }
+    if (step === LAST) {
+      revealClue('replay', `Watched the whole replay: ${LAST} visits`)
+    }
+  }, [step, solved])
+
+  // Leaving the tab or the run clears the ghost from the address bar.
+  useEffect(() => {
+    if (!live) useGame.getState().setGhostUrl(null)
+    else if (step > 0) useGame.getState().setGhostUrl(PAGE[GHOST_REPLAY[step - 1].page].url)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live])
+
+  const togglePlay = () => {
+    if (step === LAST) {
+      setStep(0)
+      setPlaying(true)
+    } else setPlaying(!isPlaying)
   }
 
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (over && active.id !== over.id) move(order.indexOf(String(active.id)), order.indexOf(String(over.id)))
+  const check = () => {
+    const result = submitVisits(code)
+    if (!result) return
+    if (!result.ok) {
+      setFeedback({ id: Date.now(), text: result.message })
+      setWrongKey(Date.now())
+    } else setFeedback(null)
   }
 
-  const rewind = () => {
-    const result = submitHistory(order)
-    if (result && !result.ok) setFeedback({ id: Date.now(), text: result.message })
-    if (result?.ok) setFeedback(null)
-  }
-
-  const announcements: Announcements = {
-    onDragStart: ({ active }) => `Picked up ${BY_ID[String(active.id)].title}. Use arrow keys to move, Space to drop.`,
-    onDragOver: ({ active, over }) =>
-      over ? `${BY_ID[String(active.id)].title} is now at position ${order.indexOf(String(over.id)) + 1} of 5.` : '',
-    onDragEnd: ({ active, over }) =>
-      over ? `Dropped ${BY_ID[String(active.id)].title} at position ${order.indexOf(String(over.id)) + 1}.` : 'Dropped.',
-    onDragCancel: ({ active }) => `Cancelled moving ${BY_ID[String(active.id)].title}.`,
-  }
+  const current = step > 0 ? GHOST_REPLAY[step - 1] : null
 
   return (
     <LevelFrame
       level={1}
-      question="Put it back in order."
+      question="Read the history."
       story={
         <>
-          The tab scrambled your session. <span className="text-paper">Back</span> goes nowhere until these five pages are
-          in the order you really visited them. Oldest at the top, then rewind. The times are missing. Something in the
-          browser still has them.
+          The tab remembers every way out you tried. Play the replay and watch <span className="text-paper">yourself</span>{' '}
+          try. Count how many times you visited each exit, in order.
         </>
       }
-      puzzleTitle="Session history"
-      puzzleNote="Oldest first"
-      onCheck={rewind}
+      puzzleTitle="Browsing history"
+      puzzleNote="Replay: last session"
+      onCheck={check}
       feedback={feedback}
       action={
-        <Button className="w-full" onClick={rewind} disabled={status !== 'playing'}>
-          Rewind history <ArrowRight aria-hidden />
-        </Button>
+        <div className="space-y-5">
+          <CodeField
+            id="visits"
+            label="Three digits"
+            kind="digit"
+            value={code}
+            onChange={(v) => {
+              setCode(v)
+              setWrongKey(null)
+            }}
+            onSubmit={check}
+            wrongKey={wrongKey}
+            disabled={status !== 'playing'}
+          />
+          <Button className="w-full sm:w-auto" onClick={check} disabled={status !== 'playing' || code.length < 3}>
+            Check <ArrowRight aria-hidden />
+          </Button>
+        </div>
       }
       reward={
         solved ? (
           <Reward
             letter="A"
-            label={FRAGMENT_ALPHA.label}
-            caption="The first letters of your history spell S·H·I·F·T, and the rewind left one more note: ◀ 3."
+            label={FRAGMENT_A.label}
+            caption="Exit 1 four times, Exit 2 twice, Exit 3 three times. Three numbers. They are not a code. They are positions."
             next="Open level 2"
             onNext={() => setTab(2)}
           />
         ) : undefined
       }
     >
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragEnd={onDragEnd}
-        modifiers={[restrictToVerticalAxis, restrictToParentElement]}
-        accessibility={{ announcements }}
-      >
-        <SortableContext items={order} strategy={verticalListSortingStrategy}>
-          <ol className="relative border-t border-line">
-            {order.map((id, i) => (
-              <HistoryRow
-                key={id}
-                entry={BY_ID[id]}
-                index={i}
-                solved={solved}
-                disabled={solved || status !== 'playing'}
-                onUp={() => move(i, i - 1)}
-                onDown={() => move(i, i + 1)}
-              />
-            ))}
-          </ol>
-        </SortableContext>
-      </DndContext>
-      <p className="mt-3 text-sm text-ash">
-        {solved ? 'Every page is back where it was.' : 'Drag a row by its grip, or use the arrow buttons. Keyboard: Space picks up, arrows move.'}
-      </p>
+      <ReplayTape
+        step={step}
+        playing={isPlaying && live}
+        disabled={!live}
+        onToggle={togglePlay}
+        onStep={(n) => {
+          setPlaying(false)
+          setStep(Math.max(0, Math.min(LAST, n)))
+        }}
+        currentText={current ? `${current.time}  ${PAGE[current.page].url}` : 'Press play. The tab kept a recording.'}
+      />
+      <HistoryList step={solved ? LAST : step} solved={solved} />
+      <details className="group mt-4 border-t border-line pt-3 text-sm text-ash">
+        <summary className="label flex min-h-11 cursor-pointer items-center gap-2 text-[11px] hover:text-paper">
+          <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
+          Replay transcript, as text
+        </summary>
+        <ol className="mt-2 grid gap-x-8 font-mono text-[13px] sm:grid-cols-2">
+          {GHOST_REPLAY.map((s, i) => (
+            <li key={i} className={cn('py-0.5', i < step ? 'text-paper' : 'text-faint')}>
+              {s.time} {PAGE[s.page].url}
+            </li>
+          ))}
+        </ol>
+      </details>
     </LevelFrame>
   )
 }
 
-function HistoryRow({
-  entry,
-  index,
-  solved,
+/* ───────────── The tape: play, pause, step, scrub ───────────── */
+
+function ReplayTape({
+  step,
+  playing,
   disabled,
-  onUp,
-  onDown,
+  onToggle,
+  onStep,
+  currentText,
 }: {
-  entry: HistoryEntry
-  index: number
-  solved: boolean
+  step: number
+  playing: boolean
   disabled: boolean
-  onUp: () => void
-  onDown: () => void
+  onToggle: () => void
+  onStep: (n: number) => void
+  currentText: string
 }) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
-    id: entry.id,
-    disabled,
-  })
-  const Icon = ICONS[entry.icon]
+  const done = step === LAST
+  return (
+    <div className="mb-5 border border-lilac/40 bg-[rgb(183_156_255/0.04)] p-3 sm:p-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="label flex items-center gap-2 text-[11px] text-lilac">
+          <span className={cn('inline-block size-2 rounded-full border-2 border-current', playing && 'bg-lilac')} aria-hidden />
+          {playing ? 'Replaying' : done ? 'Replay ended' : 'Replay'} / you, from before
+        </p>
+        <p className="ml-auto font-mono text-xs text-ash">
+          Visit {step} of {LAST}
+        </p>
+      </div>
+      <p aria-live="polite" className="mt-2 min-h-6 truncate font-mono text-[15px] text-paper">
+        {currentText}
+      </p>
+      <div className="mt-3 flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={onToggle}
+          disabled={disabled}
+          aria-label={playing ? 'Pause replay' : done ? 'Replay again from the start' : 'Play replay'}
+          className="border-lilac/70 text-paper hover:border-lilac"
+        >
+          {playing ? <Pause /> : done ? <RotateCcw /> : <Play />}
+        </Button>
+        <Button variant="ghost" size="icon" onClick={() => onStep(step - 1)} disabled={disabled || step === 0} aria-label="Step back one visit">
+          <ChevronLeft />
+        </Button>
+        <Button variant="ghost" size="icon" onClick={() => onStep(step + 1)} disabled={disabled || done} aria-label="Step forward one visit">
+          <ChevronRight />
+        </Button>
+        <label className="flex min-w-0 flex-1 items-center gap-3">
+          <span className="sr-only">Scrub the replay</span>
+          <span className="hidden font-mono text-xs text-faint sm:inline" aria-hidden>
+            {GHOST_REPLAY[0].time}
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={LAST}
+            value={step}
+            disabled={disabled}
+            onChange={(e) => onStep(Number(e.target.value))}
+            aria-valuetext={step === 0 ? 'Start of the replay' : `Visit ${step} of ${LAST}, ${GHOST_REPLAY[step - 1].time}`}
+            className="h-11 min-w-0 flex-1 cursor-pointer accent-[var(--color-lilac)] disabled:cursor-default"
+          />
+          <span className="hidden font-mono text-xs text-faint sm:inline" aria-hidden>
+            {GHOST_REPLAY[LAST - 1].time}
+          </span>
+        </label>
+      </div>
+    </div>
+  )
+}
+
+/* ───────────── The history list, with the ghost cursor on top ───────────── */
+
+function HistoryList({ step, solved }: { step: number; solved: boolean }) {
+  const reduced = useReducedMotion()
+  const listRef = useRef<HTMLOListElement>(null)
+  const rowRefs = useRef<Record<string, HTMLLIElement | null>>({})
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
+  const current = step > 0 && !solved ? GHOST_REPLAY[step - 1].page : null
+
+  // Move the ghost cursor to the row it is visiting.
+  useLayoutEffect(() => {
+    const row = current ? rowRefs.current[current] : null
+    if (!row || !listRef.current) return setPos(null)
+    setPos({ top: row.offsetTop + row.offsetHeight / 2 - 4, left: Math.min(260, row.offsetWidth * 0.45) })
+  }, [current])
 
   return (
-    <li
-      ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn(
-        'relative flex min-h-[68px] items-center gap-2 border-b border-l-2 border-b-line bg-void/40 pr-1.5 sm:gap-4 sm:pr-3',
-        isDragging ? 'z-10 border-l-signal bg-dusk shadow-[0_20px_50px_-15px_rgb(0_0_0/0.9)]' : 'border-l-transparent',
-        solved && 'border-l-clear/70',
-      )}
-    >
-      <button
-        ref={setActivatorNodeRef}
-        {...attributes}
-        {...listeners}
-        aria-label={`Drag ${entry.title}, position ${index + 1} of 5`}
-        disabled={disabled}
-        className="grid h-12 w-8 shrink-0 touch-none place-items-center text-faint outline-offset-[-2px] hover:text-paper disabled:opacity-30"
-        style={{ cursor: disabled ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-      >
-        <GripVertical className="size-4" />
-      </button>
-      <span className={cn('w-12 shrink-0 font-mono text-sm tabular-nums sm:w-14', solved ? 'text-clear' : 'text-faint')} aria-hidden>
-        {solved ? entry.time : '--:--'}
-      </span>
-      <Icon className="hidden size-[18px] shrink-0 text-ash sm:block" aria-hidden />
-      <span className="min-w-0 flex-1 py-2">
-        <span className="block truncate text-[17px] font-semibold">
-          {solved ? (
-            <>
-              <span className="mr-0.5 bg-signal px-1 font-mono text-void">{entry.title[0]}</span>
-              {entry.title.slice(1)}
-            </>
-          ) : (
-            entry.title
-          )}
-        </span>
-        <span className="block truncate font-mono text-[13px] text-ash">{entry.domain}</span>
-      </span>
-      {!solved && (
-        <span className="flex shrink-0 gap-1.5">
-          <button
-            onClick={onUp}
-            disabled={disabled || index === 0}
-            aria-label={`Move ${entry.title} up`}
-            className="grid size-11 place-items-center border border-line-strong text-paper hover:border-paper disabled:border-line disabled:text-faint/50"
+    <ol ref={listRef} className="relative border-t border-line" aria-label="Browsing history">
+      {HISTORY_PAGES.map((p) => {
+        const visits = visitsUpTo(p.id, step)
+        const here = p.id === current
+        return (
+          <li
+            key={p.id}
+            ref={(el) => {
+              rowRefs.current[p.id] = el
+            }}
+            className={cn(
+              'grid min-h-[68px] grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-l-2 border-b-line px-3 transition-colors duration-200 sm:grid-cols-[4rem_minmax(0,1fr)_auto] sm:px-5',
+              here ? 'border-l-lilac bg-[rgb(183_156_255/0.07)]' : 'border-l-transparent',
+              solved && p.exit && 'border-l-signal bg-paper/[0.03]',
+            )}
           >
-            <ChevronUp className="size-4" />
-          </button>
-          <button
-            onClick={onDown}
-            disabled={disabled || index === 4}
-            aria-label={`Move ${entry.title} down`}
-            className="grid size-11 place-items-center border border-line-strong text-paper hover:border-paper disabled:border-line disabled:text-faint/50"
-          >
-            <ChevronDown className="size-4" />
-          </button>
-        </span>
+            <span className="font-mono text-sm tabular-nums text-ash">{p.time}</span>
+            <span className="min-w-0 py-2">
+              <span className="block truncate text-[17px] font-semibold">{p.title}</span>
+              <span className="block truncate font-mono text-[13px] text-ash">{p.url}</span>
+            </span>
+            <Tally visits={visits} exit={p.exit} solved={solved} replayed={step > 0} />
+          </li>
+        )
+      })}
+
+      {pos && (
+        <motion.div
+          className="pointer-events-none absolute z-10 flex items-start gap-1 text-lilac"
+          initial={false}
+          animate={{ top: pos.top, left: pos.left, opacity: 0.9 }}
+          transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 180, damping: 22 }}
+          aria-hidden
+        >
+          <motion.span
+            key={step}
+            initial={reduced ? false : { scale: 0.6, opacity: 0.9 }}
+            animate={{ scale: 2.4, opacity: 0 }}
+            transition={{ duration: 0.45 }}
+            className="absolute -left-2 -top-2 size-5 rounded-full border border-lilac"
+          />
+          <MousePointer2 className="size-5 fill-lilac/30" />
+          <span className="mt-4 whitespace-nowrap font-mono text-[11px]">you, before</span>
+        </motion.div>
       )}
-    </li>
+    </ol>
+  )
+}
+
+/** Tally marks, drawn as the ghost visits. A symbol and a word, never colour alone. */
+function Tally({ visits, exit, solved, replayed }: { visits: number; exit: boolean; solved: boolean; replayed: boolean }) {
+  if (solved && exit) {
+    return (
+      <span className="flex items-center gap-1.5 text-sm font-semibold text-signal">
+        <TriangleAlert className="size-4" aria-hidden /> Visited {visits} times
+      </span>
+    )
+  }
+  if (!replayed) return <span className="text-sm text-faint">Not replayed</span>
+  return (
+    <span className="flex items-center gap-2">
+      <span className="sr-only">Visited {visits} {visits === 1 ? 'time' : 'times'} so far</span>
+      <span className="flex h-6 items-center gap-[5px]" aria-hidden>
+        {visits === 0 ? (
+          <span className="text-sm text-faint">—</span>
+        ) : (
+          Array.from({ length: visits }, (_, i) => (
+            <motion.span
+              key={i}
+              initial={{ scaleY: 0 }}
+              animate={{ scaleY: 1 }}
+              transition={{ duration: 0.2 }}
+              className={cn('block h-6 w-[3px] origin-bottom', exit ? 'bg-paper' : 'bg-ash/60')}
+            />
+          ))
+        )}
+      </span>
+    </span>
   )
 }

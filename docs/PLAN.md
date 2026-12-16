@@ -3,6 +3,10 @@
 > **Update:** the game was rebranded to **DEADLINK** using the team's brand guide and intro film. The
 > puzzles below did not change. The browser's voice is now short and cold, URLs use `deadlink://`, and
 > fragments are called A and B. See PROCESS.md, change #4.
+>
+> **Update 2:** the three puzzles were redesigned to follow the brand guide's level plan (History →
+> Bookmarks → Task Manager), with a new mechanic in each. Section 2 below is current. See PROCESS.md,
+> change #5.
 
 > BULCATHON 2026 · *Escape the Internet*
 
@@ -22,14 +26,15 @@ browser: the **history list**, **downloads**, the **cookie banner**, **site info
 
 ## 2. Levels
 
-| # | Tab / URL | Mechanic | Hidden clue | Optional hint | Reward |
-|---|-----------|----------|-------------|---------------|--------|
-| 1 | **History** `loop://history` | **Arranging**: drag (or move with the keyboard) 5 corrupted history entries into the order they were visited, then press *Rewind* | `session_log.txt` in the **Downloads** tray lists a timestamp for each domain | "Your browser remembers what it downloaded. Something in the toolbar knows *when* you were where." | Fragment α: **SHIFT ◀ 3** (the ordered titles also spell **S·H·I·F·T**) |
-| 2 | **Consent** `loop://consent` | **Logic / deduction**: an endless cookie banner with 7 toggles. Turn off exactly the trackers and keep the essential cookies on | The **padlock (site info)** lists the tracker *domains*. Each cookie's **details** show its real domain. One tracker is disguised as `theme` | "Names can lie. Compare where each cookie really comes from with what the padlock says." | Fragment β: the `exit_token` value **RIIOLQH** |
-| 3 | **Exit** `loop://exit` | **Decoding**: use both fragments to decode the token and type the true address | The **Extensions** menu contains *Caesar Lens*, a shift decoder. The page says the way out "is an address only you can type" | "One fragment tells you *how*, the other tells you *what*. Addresses go in one place." | **ESCAPE**: type `offline` in the address bar |
+| # | Tab / URL | Mechanic: the browser acts out its trap | Clue | Optional hint | Reward |
+|---|-----------|------------------------------------------|------|---------------|--------|
+| 1 | **History** `deadlink://level-1/history` | **Observe**: a ghost cursor ("you, from before") replays the last session over the history list. Each exit it clicks "closes" the real tab, which snaps back open (the `+99 more tabs` counter climbs), and its URL shows in lilac in the address bar. Each visit leaves a tally mark. Play, step, scrub, or read the text transcript. Count the visits to Exit 1, 2 and 3 | Watching the replay to the end | "Only the three exits count, in order" | Fragment A: **4 2 3** |
+| 2 | **Bookmarks** `deadlink://level-2/bookmarks` | **Sort**: 7 dead-link bookmarks each hide their saved time behind their own error: *Server error* (Retry fails once), *Upload failed* (hold to push past 99 %), *Not found* (an almost invisible 404), *Redirect* (counts down, lands back here), *Infinite loop* (the time scrolls; catch it), *Static* (clear the noise), *Expired* (renew it; it fades again). Sort them, oldest first | Getting past all 7 errors | "Put the oldest first. The first letters will mean something" | Fragment B: **SUNRISE** |
+| 3 | **Task Manager** `deadlink://level-3/task-manager` | **Combine**: *Deadlink (1 of 1)* is not responding and eats more memory as the clock runs down. Ending a decoy process brings it back doubled (up to 3 copies; never counted as wrong). Type the 3-letter kill code | The sticky note: "Count the letters. Take them in the order the first fragment says." | "Fragment A is three positions. Fragment B is where you count" | **ESCAPE**: kill code **RUN**, then the browser shuts itself down |
 
-**How both fragments open the exit:** RIIOLQH with each letter moved back 3 (SHIFT ◀ 3) gives
-**OFFLINE**. Typing `offline` into the address bar disconnects the browser and you escape.
+**How both fragments open the exit:** letters 4, 2 and 3 of SUNRISE are **R U N**. Force Quit with
+RUN and the browser takes itself apart: tabs close one by one, `+99 more tabs` runs down to 0, the
+toolbar falls away, and the lime dot slips out through the gap in the mark.
 
 ## 3. Game rules (state machine)
 

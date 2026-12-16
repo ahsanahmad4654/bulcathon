@@ -1,4 +1,4 @@
-import { COOKIES, CIPHER_SHIFT, EXIT_WORD, FRAGMENT_BETA, HISTORY_SOLUTION, HOME_URL, TOTAL_MS } from './content'
+import { BOOKMARKS, FRAGMENT_A, FRAGMENT_B, GHOST_REPLAY, KILL_CODE, TOTAL_MS } from './content'
 
 export type GameStatus = 'intro' | 'playing' | 'escaped' | 'timeout'
 
@@ -25,86 +25,57 @@ export function canAct(status: GameStatus, deadline: number | null, now: number)
   return status === 'playing' && deadline !== null && now < deadline
 }
 
-/* ───────────── Caesar cipher ───────────── */
-
-export function caesar(text: string, shift: number): string {
-  return text.replace(/[a-z]/gi, (ch) => {
-    const base = ch <= 'Z' ? 65 : 97
-    return String.fromCharCode(((((ch.charCodeAt(0) - base + shift) % 26) + 26) % 26) + base)
-  })
-}
-
 /* ───────────── Level checks ───────────── */
 
 export type CheckResult = { ok: boolean; message: string }
 
-export function checkHistory(order: string[]): CheckResult & { inPlace: number } {
-  const inPlace = order.filter((id, i) => HISTORY_SOLUTION[i]?.id === id).length
-  if (inPlace === HISTORY_SOLUTION.length) {
-    return { ok: true, inPlace, message: 'Session restored. Rewinding…' }
+const sameLetters = (a: string, b: string) => a.length === b.length && [...a].sort().join('') === [...b].sort().join('')
+
+/** How many times the ghost visited a page in the first `steps` steps of the replay. */
+export function visitsUpTo(page: string, steps: number = GHOST_REPLAY.length): number {
+  return GHOST_REPLAY.slice(0, steps).filter((s) => s.page === page).length
+}
+
+/** Level 1: the visit count of Exit 1, Exit 2 and Exit 3, in that order. */
+export function checkVisits(raw: string): CheckResult {
+  const input = raw.replace(/\D/g, '')
+  if (input.length !== 3) return { ok: false, message: 'Three digits. One for each exit.' }
+  if (input === FRAGMENT_A.value) return { ok: true, message: 'Fragment A is yours.' }
+  if (sameLetters(input, FRAGMENT_A.value)) {
+    return { ok: false, message: 'Those are the right counts in the wrong order. Exit 1 comes first.' }
   }
+  return { ok: false, message: 'Count again. Only the exits count, not the other pages.' }
+}
+
+/** Level 2: the bookmarks, oldest save first. */
+export function checkBookmarks(order: string[]): CheckResult & { inPlace: number } {
+  const inPlace = order.filter((id, i) => BOOKMARKS[i]?.id === id).length
+  if (inPlace === BOOKMARKS.length) return { ok: true, inPlace, message: 'Fragment B is yours.' }
   return {
     ok: false,
     inPlace,
-    message: `${inPlace} of ${HISTORY_SOLUTION.length} pages are in the right place. Try another order.`,
+    message: `${inPlace} of ${BOOKMARKS.length} are in the right place. Try another order.`,
   }
 }
 
-export function checkCookies(enabled: Record<string, boolean>): CheckResult & {
-  trackersOn: string[]
-  essentialsOff: string[]
-} {
-  const trackersOn = COOKIES.filter((c) => c.tracker && enabled[c.id]).map((c) => c.name)
-  const essentialsOff = COOKIES.filter((c) => !c.tracker && !enabled[c.id]).map((c) => c.name)
-
-  if (essentialsOff.length > 0) {
-    return {
-      ok: false,
-      trackersOn,
-      essentialsOff,
-      message: `The tab crashed and reopened: ${essentialsOff.join(', ')} ${essentialsOff.length > 1 ? 'are' : 'is'} not tracking you, and the page needs ${essentialsOff.length > 1 ? 'them' : 'it'}.`,
-    }
+/** Level 3: letters of Fragment B, picked in the order Fragment A says. */
+export function checkKillCode(raw: string, hasA: boolean, hasB: boolean): CheckResult {
+  const input = raw.replace(/[^a-z]/gi, '').toUpperCase()
+  if (!hasA || !hasB) return { ok: false, message: 'The process ignores it. You need both fragments.' }
+  if (input.length !== 3) return { ok: false, message: 'Three letters.' }
+  if (input === KILL_CODE) return { ok: true, message: 'Process ended.' }
+  if (sameLetters(input, KILL_CODE)) {
+    return { ok: false, message: 'Right letters, wrong order. The first fragment sets the order.' }
   }
-  if (trackersOn.length > 0) {
-    return {
-      ok: false,
-      trackersOn,
-      essentialsOff,
-      message: `${trackersOn.length} tracker${trackersOn.length > 1 ? 's are' : ' is'} still watching you.`,
-    }
+  const word = FRAGMENT_B.label
+  if (input === word.slice(0, 3)) {
+    return { ok: false, message: 'Those are the first three letters. The first fragment says which ones.' }
   }
-  return { ok: true, trackersOn, essentialsOff, message: 'Preferences saved. Nothing is watching you now.' }
-}
-
-/** Normalise anything typed in the address bar: "DeadLink://Offline/ " → "offline". */
-export function normaliseAddress(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/^[a-z]+:\/\//, '')
-    .replace(/^www\./, '')
-    .replace(/[/\s]+$/g, '')
-}
-
-export function checkExit(raw: string, hasAlpha: boolean, hasBeta: boolean): CheckResult {
-  const input = normaliseAddress(raw)
-  if (!hasAlpha || !hasBeta) {
-    return { ok: false, message: 'The exit is sealed. You need both fragments.' }
+  const zeroBased = [...FRAGMENT_A.value].map((d) => word[Number(d)] ?? '').join('')
+  if (input === zeroBased) {
+    return { ok: false, message: 'Count from 1. The first letter of the word is letter 1.' }
   }
-  if (input === EXIT_WORD) {
-    return { ok: true, message: 'Disconnecting…' }
-  }
-  const cipher = FRAGMENT_BETA.label.toLowerCase()
-  if (input === cipher) {
-    return { ok: false, message: 'That address is still encrypted. Another fragment holds the key.' }
-  }
-  if (input === caesar(cipher, CIPHER_SHIFT)) {
-    return { ok: false, message: 'So close. You shifted forward. The key says go back.' }
-  }
-  if (input.length > 0 && input.length === cipher.length && /^[a-z]+$/.test(input)) {
-    return { ok: false, message: `deadlink://${input} leads back to ${HOME_URL}. Check each letter with the key.` }
-  }
-  return { ok: false, message: `deadlink://${input || 'blank'} leads back to ${HOME_URL}.` }
+  return { ok: false, message: 'The process ignores it. Take letters from Fragment B, in the order Fragment A says.' }
 }
 
 /* ───────────── Endings: reflect how the player played ───────────── */

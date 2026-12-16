@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-import { FRAGMENT_ALPHA, FRAGMENT_BETA, HOME_URL, LEVELS, TOTAL_MS, type ClueId, type LevelId } from './content'
-import { canAct, checkCookies, checkExit, checkHistory, remainingMs, type CheckResult, type GameStatus } from './rules'
+import { FRAGMENT_A, FRAGMENT_B, HOME_URL, KILL_CODE, LEVELS, TOTAL_MS, type ClueId, type LevelId } from './content'
+import { canAct, checkBookmarks, checkKillCode, checkVisits, remainingMs, type CheckResult, type GameStatus } from './rules'
 import { setMuted, sfx } from './sfx'
 
 export type LogKind = 'clue' | 'hint' | 'wrong' | 'solve' | 'escape'
@@ -17,7 +17,9 @@ type RunState = {
   activeTab: LevelId
   unlocked: LevelId
   solved: Flags
-  fragments: { alpha: boolean; beta: boolean }
+  fragments: { a: boolean; b: boolean }
+  /** The level 1 replay: the ghost's address, and how often it has "closed" the tab. */
+  ghost: { url: string | null; closes: number }
   clues: Partial<Record<ClueId, boolean>>
   hints: Flags
   wrong: Record<LevelId, number>
@@ -38,9 +40,13 @@ type Store = RunState & {
   setTab: (level: LevelId) => boolean
   revealClue: (id: ClueId, logText?: string) => void
   takeHint: (level: LevelId) => void
-  submitHistory: (order: string[]) => CheckResult | null
-  submitCookies: (enabled: Record<string, boolean>) => CheckResult | null
+  submitVisits: (digits: string) => CheckResult | null
+  submitBookmarks: (order: string[]) => CheckResult | null
+  submitKillCode: (code: string) => CheckResult | null
+  /** The address bar is part of the trap: every address loops back. */
   submitAddress: (raw: string) => CheckResult | null
+  setGhostUrl: (url: string | null) => void
+  ghostClose: () => void
   say: (text: string) => void
   glitchNow: () => void
   toggleMute: () => void
@@ -56,7 +62,8 @@ export const LOOP_LINES = {
   wrong: ['nothing happens. your fragments are safe.', 'the tab stays open. try another way.', 'still here. nothing is lost.'],
   hint: 'a hint points. it never gives the answer.',
   solve1: 'fragment A is yours. level 2 is open.',
-  solve2: 'fragment B is yours. nothing is watching now.',
+  solve2: 'fragment B is yours. the task manager is open.',
+  hydra: ['it came back. twice.', 'it comes back. only the kill code ends it.', 'it will not end that way.'],
   locked: 'that level is still locked.',
   timeout: "time's up. the tab stays open.",
 }
@@ -68,7 +75,8 @@ const fresh = (): RunState => ({
   activeTab: 1,
   unlocked: 1,
   solved: noFlags(),
-  fragments: { alpha: false, beta: false },
+  fragments: { a: false, b: false },
+  ghost: { url: null, closes: 0 },
   clues: {},
   hints: noFlags(),
   wrong: { 1: 0, 2: 0, 3: 0 },
@@ -76,6 +84,17 @@ const fresh = (): RunState => ({
   loop: { id: 0, text: LOOP_LINES.idle },
   glitch: 0,
 })
+
+/** The mute choice survives a reload. */
+const MUTE_KEY = 'deadlink:muted'
+const savedMute = (() => {
+  try {
+    return globalThis.localStorage?.getItem(MUTE_KEY) === '1'
+  } catch {
+    return false
+  }
+})()
+setMuted(savedMute)
 
 export const useGame = create<Store>((set, get) => {
   /** Validates against the real clock right now; flips to timeout if the deadline has passed. */
@@ -115,7 +134,7 @@ export const useGame = create<Store>((set, get) => {
   return {
     ...fresh(),
     runId: 0,
-    muted: false,
+    muted: savedMute,
     introSeen: false,
     setIntroSeen: (introSeen) => set({ introSeen }),
 
@@ -165,45 +184,50 @@ export const useGame = create<Store>((set, get) => {
       sfx.open()
     },
 
-    submitHistory: (order) => {
+    submitVisits: (digits) => {
       if (!guard() || get().solved[1]) return null
-      const result = checkHistory(order)
+      const result = checkVisits(digits)
       if (!result.ok) return fail(1, result)
-      set({ fragments: { ...get().fragments, alpha: true } })
-      addLog(`Put the history back in order. The first letters spell SHIFT. Fragment A: ${FRAGMENT_ALPHA.label}`, 'solve')
+      set((s) => ({ fragments: { ...s.fragments, a: true }, ghost: { ...s.ghost, url: null } }))
+      addLog(`You counted the visits to each exit. Fragment A: ${FRAGMENT_A.label}.`, 'solve')
       say(LOOP_LINES.solve1)
       advance(1)
       return result
     },
 
-    submitCookies: (enabled) => {
+    submitBookmarks: (order) => {
       if (!guard() || get().solved[2] || !get().solved[1]) return null
-      const result = checkCookies(enabled)
+      const result = checkBookmarks(order)
       if (!result.ok) return fail(2, result)
-      set({ fragments: { ...get().fragments, beta: true } })
-      addLog(`Switched off the 4 trackers and kept the essentials. The exit_token showed Fragment B: ${FRAGMENT_BETA.label}`, 'solve')
+      set((s) => ({ fragments: { ...s.fragments, b: true } }))
+      addLog(`You sorted the errors by saved time. Their first letters spell Fragment B: ${FRAGMENT_B.label}.`, 'solve')
       say(LOOP_LINES.solve2)
       advance(2)
       return result
     },
 
-    submitAddress: (raw) => {
-      if (!guard()) return null
+    submitKillCode: (code) => {
+      if (!guard() || get().solved[3] || !get().solved[2]) return null
       const s = get()
-      // Before level 3 the address bar is part of the trap: every address loops back.
-      if (s.unlocked < 3 || s.activeTab !== 3) {
-        set((st) => ({ glitch: st.glitch + 1 }))
-        sfx.glitch()
-        return { ok: false, message: `Every address leads back to ${HOME_URL}.` }
-      }
-      const result = checkExit(raw, s.fragments.alpha, s.fragments.beta)
+      const result = checkKillCode(code, s.fragments.a, s.fragments.b)
       if (!result.ok) return fail(3, result)
       const remaining = remainingNow()
-      addLog(`Shifted ${FRAGMENT_BETA.label} back 3 letters to OFFLINE and typed it into the address bar`, 'escape')
+      addLog(`The 4th, 2nd and 3rd letters of ${FRAGMENT_B.label} spell the kill code: ${KILL_CODE}.`, 'escape')
       set((st) => ({ status: 'escaped', endedRemaining: remaining, solved: { ...st.solved, 3: true } }))
       sfx.escape()
       return result
     },
+
+    submitAddress: (raw) => {
+      if (!guard()) return null
+      set((st) => ({ glitch: st.glitch + 1 }))
+      sfx.glitch()
+      const typed = raw.trim()
+      return { ok: false, message: `${typed ? `${typed} leads` : 'Every address leads'} back to ${HOME_URL}.` }
+    },
+
+    setGhostUrl: (url) => set((s) => ({ ghost: { ...s.ghost, url } })),
+    ghostClose: () => set((s) => ({ ghost: { ...s.ghost, closes: s.ghost.closes + 1 } })),
 
     say,
     glitchNow: () => {
@@ -214,6 +238,11 @@ export const useGame = create<Store>((set, get) => {
       const muted = !get().muted
       setMuted(muted)
       set({ muted })
+      try {
+        localStorage.setItem(MUTE_KEY, muted ? '1' : '0')
+      } catch {
+        /* private mode: the choice just lasts this visit */
+      }
     },
   }
 })

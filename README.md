@@ -7,8 +7,15 @@ leads back to `deadlink://home`. You have **five minutes** to find two fragments
 to cut the link.
 
 *DEADLINK* is a web escape room set inside a fictional browser. Every puzzle is built from a
-familiar part of a browser: the **history list**, **Downloads**, the **cookie consent banner**,
-the **padlock (site info)**, **extensions** and the **address bar**.
+familiar part of a browser, and in each one the browser acts out its own trap:
+
+1. **The History**: a ghost of *you, from before* replays your last session. It clicks every exit, and the
+   tab snaps back open each time. Count the visits to each exit to get **Fragment A**.
+2. **The Bookmarks**: seven dead links, and each one still acts out its error (a 500 that fails
+   once, an upload stuck at 99 %, a 404 that is almost invisible, a redirect, an infinite loop,
+   static, an expiry). Get past each one, sort them by saved time, and read **Fragment B**.
+3. **The Task Manager**: end a process and it comes back doubled. Only a kill code, built from
+   both fragments, ends the link. Then the browser shuts itself down, tab by tab.
 
 The page opens with a short, muted intro film (it plays full window; `Esc`, `Space` or *Skip intro*
 skips it). Then the Start page settles in over the same picture. **Replay intro** plays it again.
@@ -16,7 +23,7 @@ skips it). Then the Start page settles in over the same picture. **Replay intro*
 ## How to play
 
 1. Press **Start the clock**. The 05:00 countdown starts and keeps running across all three tabs.
-2. Explore the browser. Clues hide in familiar places.
+2. Explore each page. Every clue is on the page in front of you.
 3. Solve each tab to unlock the next one. The first two each give you a **fragment**.
 4. The last tab needs both fragments. Escape before **00:00**.
 
@@ -25,7 +32,9 @@ skips it). Then the Start page settles in over the same picture. **Replay intro*
 | Use anything | tap / click | `Tab`, then `Enter` / `Space` |
 | Check an answer | the lime button | `Enter` |
 | Hint | the orange **Hint** button | `H` opens it, `Esc` closes it |
-| Reorder the history | drag the ⋮⋮ grip, or ↑ ↓ buttons | `Space` to pick up, `↑ ↓` to move, `Space` to drop |
+| Replay the history | Play, ◀ ▶ step buttons or the scrubber | `Tab` to the controls, `← →` on the scrubber |
+| Reorder the bookmarks | drag the ⋮⋮ grip, or ↑ ↓ buttons | `Space` to pick up, `↑ ↓` to move, `Space` to drop |
+| Type a code | tap a cell and type | type, `Backspace` goes back, paste fills every cell |
 | Address bar | tap it | `Ctrl/⌘ + L` or `/` |
 | Switch tabs | tap a tab | `Alt + 1 / 2 / 3` |
 | Full screen | opens on **Start**; toolbar ⤢ button re-enters it | `Esc` leaves it |
@@ -85,7 +94,7 @@ The build is fully static, so any static host works:
 | State | Zustand | One store for the whole game; Restart is one `reset` call |
 | Type | Anton, IBM Plex Sans, IBM Plex Mono via Fontsource | Brand fonts, served locally (no font CDN) |
 | Effects | sonner, lucide-react | Toasts, icons |
-| Sound | Web Audio API (`src/game/sfx.ts`) | Every sound is made in code, with no audio files to license |
+| Sound | Web Audio API (`src/game/sfx.ts`, `src/game/ambience.ts`) | Every sound, including the horror soundscape, is made in code, with no audio files to license |
 | Tests | Vitest | Rules for the clock, win guard, locks and restart |
 
 ## Project structure
@@ -96,12 +105,14 @@ src/
     content.ts     all puzzle data in one place (levels, clues, hints, fragments)
     rules.ts       pure game rules: clock, canAct guard, answer checks, endings
     store.ts       Zustand state machine: intro → playing → escaped | timeout
-    sfx.ts         Web Audio synth
+    sfx.ts         Web Audio synth and master bus (mute)
+    ambience.ts    horror soundscape: drone, wind, whispers, heartbeat that speeds up as time runs out
+    useSoundscape.ts  drives the soundscape from game state
     hooks.ts       clock ticker, keyboard shortcuts
     *.test.ts      unit tests
   components/
     browser/       the fake browser: tabs, toolbar, address bar, HUD, status bar
-    levels/        Level 1 History · Level 2 Consent · Level 3 Exit
+    levels/        Level 1 History · Level 2 Bookmarks · Level 3 Task Manager · CodeField
     brand/         the DEADLINK mark, fog, lamp and whispers
     screens/       intro film + Start page, time-up panel, escape screen
     ui/            Button, Popover, Switch, Tooltip

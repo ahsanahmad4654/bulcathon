@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { CornerDownLeft, Eye, Lock, LockOpen, ShieldAlert, X } from 'lucide-react'
+import { CornerDownLeft, History, Lock, X } from 'lucide-react'
 import { forwardRef, useEffect, useState, type FormEvent } from 'react'
-import { HOME_URL, LEVELS, TRACKER_DOMAINS } from '@/game/content'
+import { HOME_URL, LEVELS } from '@/game/content'
 import { useGame } from '@/game/store'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
@@ -10,6 +10,7 @@ export const AddressBar = forwardRef<HTMLInputElement>(function AddressBar(_, re
   const activeTab = useGame((s) => s.activeTab)
   const status = useGame((s) => s.status)
   const submitAddress = useGame((s) => s.submitAddress)
+  const ghostUrl = useGame((s) => s.ghost.url)
   const [value, setValue] = useState('')
   const [focused, setFocused] = useState(false)
   const [feedback, setFeedback] = useState<{ id: number; text: string } | null>(null)
@@ -22,7 +23,8 @@ export const AddressBar = forwardRef<HTMLInputElement>(function AddressBar(_, re
 
   const url =
     status === 'timeout' ? 'deadlink://loop/you-are-still-here' : status === 'escaped' ? 'deadlink://exit/closed' : LEVELS[activeTab].url
-  const finalLevel = activeTab === 3 && status === 'playing'
+  // During the level 1 replay the ghost drives the address bar.
+  const ghosting = !!ghostUrl && !focused && !value
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -40,7 +42,7 @@ export const AddressBar = forwardRef<HTMLInputElement>(function AddressBar(_, re
         onSubmit={onSubmit}
         className={cn(
           'flex h-9 items-center gap-1 border bg-void pr-1 transition-colors',
-          focused ? 'border-paper' : finalLevel ? 'border-signal' : 'border-line hover:border-line-strong',
+          focused ? 'border-paper' : ghosting ? 'border-lilac/70' : 'border-line hover:border-line-strong',
         )}
       >
         <SiteInfo />
@@ -51,7 +53,7 @@ export const AddressBar = forwardRef<HTMLInputElement>(function AddressBar(_, re
           ref={ref}
           id="address"
           value={value}
-          placeholder={finalLevel ? 'Type the way out…' : url}
+          placeholder={ghosting ? ghostUrl : url}
           onChange={(e) => setValue(e.target.value)}
           onFocus={(e) => {
             setFocused(true)
@@ -64,9 +66,14 @@ export const AddressBar = forwardRef<HTMLInputElement>(function AddressBar(_, re
           spellCheck={false}
           className={cn(
             'h-full min-w-0 flex-1 bg-transparent px-1 font-mono text-sm text-paper outline-none placeholder:text-ash',
-            finalLevel && 'placeholder:text-signal/90',
+            ghosting && 'placeholder:text-lilac',
           )}
         />
+        {ghosting && (
+          <span className="label hidden shrink-0 items-center gap-1 pr-1 text-[10px] text-lilac sm:flex" aria-hidden>
+            <History className="size-3" /> Replay
+          </span>
+        )}
         <kbd className="hidden border border-line px-1.5 py-0.5 font-mono text-[10px] text-faint md:inline" aria-hidden>
           Ctrl L
         </kbd>
@@ -103,59 +110,34 @@ export const AddressBar = forwardRef<HTMLInputElement>(function AddressBar(_, re
   )
 })
 
-/** The padlock: "site info". On the consent level it reveals the tracker domains (a clue). */
+/** The padlock: "site info". Every request from this tab goes nowhere. */
 function SiteInfo() {
   const activeTab = useGame((s) => s.activeTab)
-  const revealClue = useGame((s) => s.revealClue)
-  const found = useGame((s) => s.clues.padlock)
-  const onConsent = activeTab === 2
-
+  const lines: Record<number, { title: string; text: string }> = {
+    1: { title: 'Connection is looped', text: 'This page remembers every visit. Including yours.' },
+    2: { title: 'Every link here is dead', text: 'Each saved page still acts out the error it died with.' },
+    3: { title: 'Not responding', text: 'One process keeps this tab open. It will not end the normal way.' },
+  }
+  const info = lines[activeTab]
   return (
-    <Popover
-      onOpenChange={(open) => {
-        if (open && onConsent) revealClue('padlock', 'Checked the padlock: 4 tracker domains on the Consent page')
-      }}
-    >
+    <Popover>
       <PopoverTrigger asChild>
         <button
           aria-label="View site information"
-          className={cn(
-            'relative grid h-full w-9 shrink-0 place-items-center border-r border-line outline-offset-[-2px] transition-colors hover:bg-paper/10',
-            onConsent ? 'text-flare' : 'text-ash',
-          )}
+          className="relative grid h-full w-9 shrink-0 place-items-center border-r border-line text-ash outline-offset-[-2px] transition-colors hover:bg-paper/10"
         >
-          {onConsent ? <ShieldAlert className="size-4" /> : activeTab === 3 ? <LockOpen className="size-4" /> : <Lock className="size-4" />}
-          {onConsent && !found && <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-signal" aria-hidden />}
+          <Lock className="size-4" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="space-y-3">
         <div>
           <p className="font-mono text-xs text-ash">{LEVELS[activeTab].url}</p>
-          <p className="display mt-2 text-2xl">
-            {onConsent ? 'This page is watching you' : activeTab === 3 ? 'Connection: unstable' : 'Connection is looped'}
-          </p>
+          <p className="display mt-2 text-2xl">{info.title}</p>
         </div>
-        {onConsent ? (
-          <>
-            <p className="text-ash">Requests from this page go to {TRACKER_DOMAINS.length} tracker domains:</p>
-            <ul className="divide-y divide-line border-y border-line">
-              {TRACKER_DOMAINS.map((d) => (
-                <li key={d} className="flex items-center gap-2 py-2">
-                  <Eye className="size-4 text-flare" aria-hidden />
-                  <span className="font-mono text-sm">{d}</span>
-                  <span className="label ml-auto text-[10px] text-flare">⚠ Tracker</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : activeTab === 3 ? (
-          <p className="text-ash">The browser cannot show the real address of this page. Someone encrypted it.</p>
-        ) : (
-          <p className="text-ash">
-            Every request from this tab goes back to <span className="font-mono text-paper">{HOME_URL}</span>. No trackers on
-            this page. Yet.
-          </p>
-        )}
+        <p className="text-ash">{info.text}</p>
+        <p className="text-ash">
+          Every request from this tab goes back to <span className="font-mono text-paper">{HOME_URL}</span>.
+        </p>
       </PopoverContent>
     </Popover>
   )

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { Check, Diamond, Lock, TriangleAlert, X } from 'lucide-react'
-import { FRAGMENT_ALPHA, FRAGMENT_BETA, LEVELS, type LevelId } from '@/game/content'
+import { FRAGMENT_A, FRAGMENT_B, LEVELS, type LevelId } from '@/game/content'
 import { useRemaining } from '@/game/hooks'
 import { formatClock } from '@/game/rules'
 import { useGame } from '@/game/store'
@@ -36,8 +36,8 @@ export function Hud() {
         <Clock className="lg:order-last" />
 
         <div className="col-span-2 grid grid-cols-2 gap-2.5 sm:flex sm:justify-start lg:col-span-1 lg:justify-center">
-          <FragmentSlot which="alpha" />
-          <FragmentSlot which="beta" />
+          <FragmentSlot which="a" />
+          <FragmentSlot which="b" />
         </div>
       </div>
 
@@ -49,12 +49,12 @@ export function Hud() {
 
 /* ───────────── Fragments: found ones stay pinned at the top, like paper taped to the screen ───────────── */
 
-function FragmentSlot({ which }: { which: 'alpha' | 'beta' }) {
+function FragmentSlot({ which }: { which: 'a' | 'b' }) {
   const has = useGame((s) => s.fragments[which])
-  const data = which === 'alpha' ? FRAGMENT_ALPHA : FRAGMENT_BETA
-  const letter = which === 'alpha' ? 'A' : 'B'
-  const from = which === 'alpha' ? 'History' : 'Consent'
-  const Icon = which === 'alpha' ? DiamondIcon : CircleIcon
+  const data = which === 'a' ? FRAGMENT_A : FRAGMENT_B
+  const letter = which === 'a' ? 'A' : 'B'
+  const from = which === 'a' ? 'History' : 'Bookmarks'
+  const Icon = which === 'a' ? DiamondIcon : CircleIcon
 
   return (
     <div className="relative sm:w-48" aria-label={`Fragment ${letter}: ${has ? data.label : `not found yet (from level ${from})`}`}>
@@ -63,7 +63,7 @@ function FragmentSlot({ which }: { which: 'alpha' | 'beta' }) {
           <motion.div
             key="has"
             initial={{ opacity: 0, y: -14, rotate: -4 }}
-            animate={{ opacity: 1, y: 0, rotate: which === 'alpha' ? -1 : 0.8 }}
+            animate={{ opacity: 1, y: 0, rotate: which === 'a' ? -1 : 0.8 }}
             transition={{ type: 'spring', stiffness: 260, damping: 18 }}
             className="paper-slip relative px-3 py-2"
             aria-hidden
@@ -77,10 +77,10 @@ function FragmentSlot({ which }: { which: 'alpha' | 'beta' }) {
         ) : (
           <motion.div
             key="none"
-            className={cn('border px-3 py-2', which === 'alpha' ? 'border-signal/80' : 'border-lilac/80')}
+            className={cn('border px-3 py-2', which === 'a' ? 'border-signal/80' : 'border-lilac/80')}
             aria-hidden
           >
-            <p className={cn('label flex items-center gap-1.5 text-[11px]', which === 'alpha' ? 'text-signal' : 'text-lilac')}>
+            <p className={cn('label flex items-center gap-1.5 text-[11px]', which === 'a' ? 'text-signal' : 'text-lilac')}>
               <Icon /> Fragment {letter}
             </p>
             <p className="mt-0.5 font-mono text-lg tracking-[0.3em] text-ash">? ? ?</p>

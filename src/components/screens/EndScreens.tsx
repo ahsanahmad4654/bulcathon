@@ -1,11 +1,11 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import { ArrowRight, Check, X } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
-import { FRAGMENT_ALPHA, FRAGMENT_BETA, TOTAL_MS } from '@/game/content'
+import { useEffect, type ReactNode } from 'react'
+import { FRAGMENT_A, FRAGMENT_B, KILL_CODE, TOTAL_CLUES, TOTAL_MS } from '@/game/content'
 import { formatClock, getEnding, type Ending } from '@/game/rules'
 import { useGame, type LogEntry } from '@/game/store'
 import { Fog } from '@/components/brand/Haunting'
-import { LinkMark, Wordmark } from '@/components/brand/Mark'
+import { Wordmark } from '@/components/brand/Mark'
 import { Button } from '@/components/ui/button'
 import { enterFullscreen } from '@/lib/fullscreen'
 import { cn } from '@/lib/utils'
@@ -45,16 +45,7 @@ export function EscapeScreen() {
   const restart = useGame((s) => s.restart)
   const { hints, wrong, clues } = useRunStats()
   const ending = getEnding({ hints, wrong, remaining })
-  const [phase, setPhase] = useState<'sever' | 'result'>(() =>
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'result' : 'sever',
-  )
   useRestartKey(restart)
-
-  useEffect(() => {
-    if (phase !== 'sever') return
-    const id = window.setTimeout(() => setPhase('result'), 1700)
-    return () => window.clearTimeout(id)
-  }, [phase])
 
   const playAgain = () => {
     restart()
@@ -82,27 +73,7 @@ export function EscapeScreen() {
       </div>
 
       <div className="relative min-h-0 flex-1 overflow-y-auto scrollbar-thin">
-        <AnimatePresence mode="wait">
-          {phase === 'sever' ? (
-            <motion.div
-              key="sever"
-              exit={{ opacity: 0, transition: { duration: 0.3 } }}
-              className="grid min-h-full place-items-center p-6 text-center"
-              role="status"
-            >
-              <div>
-                <LinkMark severed className="mx-auto h-28 text-paper sm:h-36" dot="var(--color-clear)" />
-                <motion.p
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.7, duration: 0.3 }}
-                  className="mt-8 font-mono text-xl text-paper sm:text-2xl"
-                >
-                  link severed.
-                </motion.p>
-              </div>
-            </motion.div>
-          ) : (
+        {/* The link was already severed by the shutdown. Here is how you got out. */}
             <motion.div
               key="result"
               initial={{ opacity: 0, y: 8 }}
@@ -143,8 +114,6 @@ export function EscapeScreen() {
 
               <CaseFile log={log} remaining={remaining} hints={hints} wrong={wrong} clues={clues} />
             </motion.div>
-          )}
-        </AnimatePresence>
       </div>
     </motion.div>
   )
@@ -164,9 +133,9 @@ function CaseFile({ log, remaining, hints, wrong, clues }: { log: LogEntry[]; re
   }
 
   const steps = [
-    { title: 'The History', text: `You put your history back in order. The first letters spell SHIFT. Fragment A: ${FRAGMENT_ALPHA.label}.` },
-    { title: 'The Consent', text: `You switched off the four trackers and kept the essentials. The exit_token showed Fragment B: ${FRAGMENT_BETA.label}.` },
-    { title: 'The Exit', text: `You shifted ${FRAGMENT_BETA.label} back 3 letters, as Fragment A said. It spells OFFLINE. You typed it into the address bar.` },
+    { title: 'The History', text: `You counted the visits to each exit. Fragment A: ${FRAGMENT_A.label}.` },
+    { title: 'The Bookmarks', text: `You sorted the errors by saved time. Their first letters spell Fragment B: ${FRAGMENT_B.label}.` },
+    { title: 'The Task Manager', text: `The 4th, 2nd and 3rd letters of ${FRAGMENT_B.label} spell the kill code: ${KILL_CODE}.` },
   ]
 
   return (
@@ -210,7 +179,7 @@ function CaseFile({ log, remaining, hints, wrong, clues }: { log: LogEntry[]; re
 
       <dl className="mt-4 grid grid-cols-3 gap-3 text-void">
         {[
-          ['Clues', `${clues} / 4`],
+          ['Clues', `${clues} / ${TOTAL_CLUES}`],
           ['Hints', `${hints} / 3`],
           ['Wrong tries', String(wrong)],
         ].map(([k, v]) => (
@@ -239,9 +208,9 @@ export function TimeoutPanel() {
 
   const rows: [string, ReactNode][] = [
     ['Level', <span key="l" className="font-semibold text-paper">{unlocked} of 3</span>],
-    ['Fragment A', <Found key="a" yes={fragments.alpha} />],
-    ['Fragment B', <Found key="b" yes={fragments.beta} />],
-    ['Clues found', <span key="c" className="text-paper">{clues} of 4</span>],
+    ['Fragment A', <Found key="a" yes={fragments.a} />],
+    ['Fragment B', <Found key="b" yes={fragments.b} />],
+    ['Clues found', <span key="c" className="text-paper">{clues} of {TOTAL_CLUES}</span>],
     ['Hints used', <span key="h" className="text-paper">{hints} of 3</span>],
     ['Puzzle actions', <span key="p" className="font-semibold text-paper">Switched off</span>],
   ]

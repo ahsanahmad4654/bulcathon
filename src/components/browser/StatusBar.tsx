@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { TOTAL_CLUES } from '@/game/content'
 import { useGame } from '@/game/store'
 
 /** The old browser status bar, used as the browser's voice: Plex Mono, short and cold, typed out. */
@@ -15,7 +16,7 @@ export function StatusBar() {
         <span className="sr-only">{loop.text}</span>
         <Typewriter key={loop.id} text={loop.text} />
       </p>
-      <span className="hidden shrink-0 text-faint sm:inline">clues found: {found} / 4</span>
+      <span className="hidden shrink-0 text-faint sm:inline">clues found: {found} / {TOTAL_CLUES}</span>
     </div>
   )
 }

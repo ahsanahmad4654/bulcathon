@@ -1,8 +1,8 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { Check, Lock, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { HOME_URL, LEVELS, type LevelId } from '@/game/content'
+import { EXTRA_TABS, HOME_URL, LEVELS, type LevelId } from '@/game/content'
 import { useGame } from '@/game/store'
 import { Wordmark } from '@/components/brand/Mark'
 import { cn } from '@/lib/utils'
@@ -20,6 +20,22 @@ export function TabStrip() {
   const [reopening, setReopening] = useState<LevelId | null>(null)
   const [closes, setCloses] = useState(0)
   const [ghostTab, setGhostTab] = useState(false)
+  const ghostCloses = useGame((s) => s.ghost.closes)
+  const ending = useGame((s) => s.status === 'escaped')
+  const reduced = useReducedMotion()
+  const tabsLeft = useTabCountdown(ending, EXTRA_TABS + ghostCloses)
+
+  // The level 1 replay: every time the ghost picks an exit, this tab closes and snaps back open.
+  const lastCloses = useRef(ghostCloses)
+  useEffect(() => {
+    if (ghostCloses > lastCloses.current) {
+      setReopening(activeTab)
+      const id = window.setTimeout(() => setReopening(null), 650)
+      lastCloses.current = ghostCloses
+      return () => window.clearTimeout(id)
+    }
+    lastCloses.current = ghostCloses
+  }, [ghostCloses, activeTab])
 
   const tryClose = (level: LevelId) => {
     setReopening(level)
@@ -62,8 +78,15 @@ export function TabStrip() {
           return (
             <motion.div
               key={level}
-              animate={reopening === level ? { scaleX: [1, 0.15, 1], opacity: [1, 0.2, 1] } : { scaleX: 1, opacity: 1 }}
-              transition={{ duration: 0.6 }}
+              animate={
+                ending
+                  ? { scaleX: 0, opacity: 0 }
+                  : reopening === level
+                    ? { scaleX: [1, 0.15, 1], opacity: [1, 0.2, 1] }
+                    : { scaleX: 1, opacity: 1 }
+              }
+              transition={ending ? (reduced ? { duration: 0 } : { delay: 0.15 * (3 - level), duration: 0.3 }) : { duration: 0.6 }}
+              style={{ transformOrigin: 'left' }}
               className={cn(
                 'group relative flex min-w-0 shrink-0 items-center border-r border-line text-sm transition-colors',
                 'w-[6.75rem] sm:w-48',
@@ -124,10 +147,36 @@ export function TabStrip() {
       <button
         onClick={tryNewTab}
         aria-label="New tab"
-        className="shrink-0 px-3 font-mono text-xs text-alarm outline-offset-[-3px] hover:bg-alarm/10 sm:px-5"
+        className={cn(
+          'shrink-0 px-3 font-mono text-xs tabular-nums outline-offset-[-3px] hover:bg-alarm/10 sm:px-5',
+          tabsLeft === 0 ? 'text-clear' : 'text-alarm',
+        )}
       >
-        + 99<span className="hidden sm:inline"> more tabs</span>
+        {tabsLeft === 0 ? '0' : `+ ${tabsLeft}`}
+        <span className="hidden sm:inline"> more tabs</span>
       </button>
     </div>
   )
+}
+
+/** "+ 99 more tabs" runs down to 0 while the browser shuts itself down. */
+function useTabCountdown(ending: boolean, from: number): number {
+  const reduced = useReducedMotion()
+  const [left, setLeft] = useState<number | null>(null)
+  useEffect(() => {
+    if (!ending || reduced) return
+    const started = Date.now()
+    const id = window.setInterval(() => {
+      const t = Math.min(1, (Date.now() - started) / 1400)
+      setLeft(Math.round(from * (1 - t)))
+      if (t >= 1) window.clearInterval(id)
+    }, 40)
+    return () => {
+      window.clearInterval(id)
+      setLeft(null)
+    }
+  }, [ending, from, reduced])
+  if (!ending) return from
+  if (reduced) return 0
+  return left ?? from
 }

@@ -1,6 +1,5 @@
-import { ArrowLeft, ArrowRight, Ban, Download, FileText, House, Image, Maximize2, Minimize2, Puzzle, RotateCw, ScanText, Volume2, VolumeX } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Ban, Download, FileText, House, Image, Maximize2, Minimize2, Puzzle, RotateCw, Volume2, VolumeX } from 'lucide-react'
 import { forwardRef, useState } from 'react'
-import { SESSION_LOG } from '@/game/content'
 import { useGame } from '@/game/store'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tip } from '@/components/ui/tooltip'
@@ -66,7 +65,7 @@ export const Toolbar = forwardRef<HTMLInputElement>(function Toolbar(_, addressR
 
       <DownloadsMenu />
       <ExtensionsMenu />
-      <ToolButton label={muted ? 'Unmute sound' : 'Mute sound'} onClick={toggleMute} className="hidden sm:grid">
+      <ToolButton label={muted ? 'Unmute sound' : 'Mute sound'} onClick={toggleMute}>
         {muted ? <VolumeX className="size-[18px]" /> : <Volume2 className="size-[18px]" />}
       </ToolButton>
       {fullscreenSupported() && (
@@ -78,145 +77,66 @@ export const Toolbar = forwardRef<HTMLInputElement>(function Toolbar(_, addressR
   )
 })
 
-/* ───────────── Downloads: hides the Level 1 clue ───────────── */
+/* ───────────── Downloads and Extensions: flavour only. The clues all live on the pages. ───────────── */
+
+function MenuItem({ icon: Icon, name, note, tone = 'ash' }: { icon: typeof Ban; name: string; note: string; tone?: 'ash' | 'alarm' }) {
+  return (
+    <li className="flex min-h-14 items-center gap-3 px-2 py-2 opacity-80">
+      <span className={cn('grid size-9 place-items-center border', tone === 'alarm' ? 'border-alarm/50 text-alarm' : 'border-line-strong text-ash')}>
+        <Icon className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={cn('block truncate font-mono text-sm', tone === 'alarm' && 'line-through')}>{name}</span>
+        <span className="block text-xs text-ash">{note}</span>
+      </span>
+    </li>
+  )
+}
 
 function DownloadsMenu() {
-  const revealClue = useGame((s) => s.revealClue)
-  const found = useGame((s) => s.clues.downloads)
-  const runId = useGame((s) => s.runId)
-  const [openFile, setOpenFile] = useState<number | null>(null)
-
-  const open = () => {
-    setOpenFile(runId)
-    revealClue('downloads', 'Found session_log.txt in Downloads: visit timestamps')
-  }
-  const fileOpen = openFile === runId
-
   return (
     <Popover>
       <Tip label="Downloads">
         <PopoverTrigger asChild>
           <button
-            aria-label={`Downloads${found ? '' : ' (1 new)'}`}
+            aria-label="Downloads"
             className="relative grid size-10 shrink-0 place-items-center text-ash outline-offset-[-2px] transition-colors hover:bg-paper/[0.07] hover:text-paper"
           >
             <Download className="size-[18px]" />
-            {!found && (
-              <span className="absolute right-1 top-1 grid size-4 place-items-center bg-signal font-mono text-[9px] font-bold text-void" aria-hidden>
-                1
-              </span>
-            )}
           </button>
         </PopoverTrigger>
       </Tip>
       <PopoverContent className="p-2">
         <p className="label px-2 pb-2 pt-1 text-[11px] text-ash">Recent downloads</p>
         <ul className="divide-y divide-line border-y border-line">
-          <li>
-            <button
-              onClick={open}
-              aria-expanded={fileOpen}
-              className={cn('flex min-h-14 w-full items-center gap-3 px-2 py-2 text-left hover:bg-paper/[0.05]', fileOpen && 'bg-paper/[0.05]')}
-            >
-              <span className="grid size-9 place-items-center border border-line-strong text-paper">
-                <FileText className="size-4" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-mono text-sm">session_log.txt</span>
-                <span className="block text-xs text-ash">214 B · recovered after crash</span>
-              </span>
-              <span className="label text-[11px] text-signal">{fileOpen ? 'Opened' : 'Open'}</span>
-            </button>
-            {fileOpen && (
-              <div className="paper-slip mx-2 mb-3 mt-1 rotate-[-0.6deg] p-3 font-mono text-[13px] leading-6 animate-pop">
-                <p className="text-void/60"># session restored: timestamps only</p>
-                {SESSION_LOG.map((l) => (
-                  <p key={l} className="whitespace-pre">
-                    {l}
-                  </p>
-                ))}
-              </div>
-            )}
-          </li>
-          <li className="flex min-h-14 items-center gap-3 px-2 py-2 opacity-70">
-            <span className="grid size-9 place-items-center border border-alarm/50 text-alarm">
-              <Ban className="size-4" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-mono text-sm line-through">free_exit_now.exe</span>
-              <span className="block text-xs text-ash">Blocked by the browser</span>
-            </span>
-          </li>
-          <li className="flex min-h-14 items-center gap-3 px-2 py-2 opacity-70">
-            <span className="grid size-9 place-items-center border border-line-strong text-ash">
-              <Image className="size-4" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-mono text-sm">screenshot_0001.png</span>
-              <span className="block text-xs text-ash">It is just this page. Again.</span>
-            </span>
-          </li>
+          <MenuItem icon={FileText} name="last_session.replay" note="The tab recorded you. It plays on the History page." />
+          <MenuItem icon={Ban} name="free_exit_now.exe" note="Blocked by the browser" tone="alarm" />
+          <MenuItem icon={Image} name="screenshot_0001.png" note="It is just this page. Again." />
         </ul>
       </PopoverContent>
     </Popover>
   )
 }
 
-/* ───────────── Extensions: hides the Level 3 decoder ───────────── */
-
 function ExtensionsMenu() {
-  const activeTab = useGame((s) => s.activeTab)
-  const unlocked = useGame((s) => s.unlocked)
-  const enabled = useGame((s) => !!s.clues.extension)
-  const revealClue = useGame((s) => s.revealClue)
-  const available = activeTab === 3
-  const fresh = unlocked === 3 && !enabled
-
   return (
     <Popover>
       <Tip label="Extensions">
         <PopoverTrigger asChild>
           <button
-            aria-label={`Extensions${fresh ? ' (1 available)' : ''}`}
+            aria-label="Extensions"
             className="relative grid size-10 shrink-0 place-items-center text-ash outline-offset-[-2px] transition-colors hover:bg-paper/[0.07] hover:text-paper"
           >
             <Puzzle className="size-[18px]" />
-            {fresh && <span className="absolute right-2 top-2 size-2 rounded-full bg-signal" aria-hidden />}
           </button>
         </PopoverTrigger>
       </Tip>
       <PopoverContent className="p-2">
         <p className="label px-2 pb-2 pt-1 text-[11px] text-ash">Extensions</p>
-        <div className="flex min-h-14 items-center gap-3 border-y border-line px-2 py-2">
-          <span className={cn('grid size-9 place-items-center border', available ? 'border-signal text-signal' : 'border-line-strong text-faint')}>
-            <ScanText className="size-4" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium">Caesar Lens</span>
-            <span className="block text-xs text-ash">
-              {available ? 'Shifts letters through the alphabet.' : 'Only runs on level 3 (Exit)'}
-            </span>
-          </span>
-          <button
-            disabled={!available || enabled}
-            onClick={() => revealClue('extension', 'Enabled the Caesar Lens extension')}
-            className={cn(
-              'label h-11 px-3 text-[11px] transition-colors disabled:cursor-not-allowed',
-              enabled ? 'text-clear' : available ? 'bg-signal text-void hover:bg-[#d6f86a]' : 'border border-line text-faint',
-            )}
-          >
-            {enabled ? '✓ Enabled' : available ? 'Enable' : 'Locked'}
-          </button>
-        </div>
-        <div className="flex min-h-14 items-center gap-3 border-b border-line px-2 py-2 opacity-70">
-          <span className="grid size-9 place-items-center border border-line-strong text-faint">
-            <Ban className="size-4" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium line-through">Tab Closer Pro</span>
-            <span className="block text-xs text-ash">Removed by the browser</span>
-          </span>
-        </div>
+        <ul className="divide-y divide-line border-y border-line">
+          <MenuItem icon={Ban} name="Tab Closer Pro" note="Removed by the browser" tone="alarm" />
+          <MenuItem icon={Ban} name="Focus Mode" note="Removed by the browser" tone="alarm" />
+        </ul>
       </PopoverContent>
     </Popover>
   )

@@ -159,8 +159,8 @@ function TopBar({ children, compactTitle = false }: { children: ReactNode; compa
 
 const HOW_TO: [string, string][] = [
   ['The goal', 'Five minutes. Three levels. Find two fragments and use them both to cut the link.'],
-  ['Mouse or touch', 'Click or tap browser parts to look closer. Drag history rows, or use the arrow buttons.'],
-  ['Keyboard', 'Tab moves. Enter checks. H opens a hint, Esc closes it. Ctrl L jumps to the address bar.'],
+  ['Mouse or touch', 'Click or tap objects to look closer. Drag bookmarks, or use the arrow buttons.'],
+  ['Keyboard', 'Tab moves. Enter selects and checks. H opens a hint, Esc closes it. R restarts at the end.'],
 ]
 
 function StartPage({ onReplay }: { onReplay: () => void }) {
@@ -241,7 +241,7 @@ function StartPage({ onReplay }: { onReplay: () => void }) {
         </p>
 
         <p className="mt-5 max-w-md text-[17px] leading-[1.6] text-ash sm:hidden">
-          Five minutes, three levels. Tap browser parts to look closer. Find two fragments and use them both to cut the link.
+          Five minutes, three levels. Tap objects to look closer. Find two fragments and use them both to cut the link.
         </p>
 
         <div className="mt-8 hidden max-w-5xl grid-cols-3 gap-8 sm:grid">

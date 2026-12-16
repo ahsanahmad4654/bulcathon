@@ -5,8 +5,8 @@ import { useShortcuts } from '@/game/hooks'
 import { useGame } from '@/game/store'
 import { Fog } from '@/components/brand/Haunting'
 import { Level1History } from '@/components/levels/Level1History'
-import { Level2Consent } from '@/components/levels/Level2Consent'
-import { Level3Exit } from '@/components/levels/Level3Exit'
+import { Level2Bookmarks } from '@/components/levels/Level2Bookmarks'
+import { Level3TaskManager } from '@/components/levels/Level3TaskManager'
 import { TimeoutPanel } from '@/components/screens/EndScreens'
 import { Hud } from './Hud'
 import { StatusBar } from './StatusBar'
@@ -22,6 +22,9 @@ export function BrowserWindow() {
   const [scope, animate] = useAnimate<HTMLDivElement>()
   const reduced = useReducedMotion()
   const live = status === 'playing'
+  // The finale: after the kill code the browser takes itself apart, piece by piece.
+  const ending = status === 'escaped'
+  const fall = (delay: number) => (reduced ? { duration: 0 } : { delay, duration: 0.35, ease: 'easeIn' as const })
 
   const focusAddress = useCallback(() => addressRef.current?.focus(), [])
   useShortcuts(focusAddress)
@@ -42,19 +45,26 @@ export function BrowserWindow() {
       {/* After 00:00 every puzzle action is switched off: the chrome and the levels go inert. */}
       <div inert={!live} className="relative z-20">
         <TabStrip />
-        <Toolbar ref={addressRef} />
+        <motion.div animate={ending ? { opacity: 0, y: -10 } : { opacity: 1, y: 0 }} transition={fall(0.75)}>
+          <Toolbar ref={addressRef} />
+        </motion.div>
       </div>
-      <div className="relative z-10">
+      <motion.div className="relative z-10" animate={ending ? { opacity: 0, y: -10 } : { opacity: 1, y: 0 }} transition={fall(0.45)}>
         <Hud />
-      </div>
+      </motion.div>
 
-      <div ref={scope} className="scanlines relative min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+      <motion.div
+        ref={scope}
+        animate={ending ? { opacity: 0, y: 14 } : { opacity: 1, y: 0 }}
+        transition={fall(0.1)}
+        className="scanlines relative min-h-0 flex-1 overflow-y-auto scrollbar-thin"
+      >
         {/* runId as key: Restart remounts every level, wiping all local puzzle state. */}
         <div inert={!live} hidden={status === 'timeout'}>
-          <LevelPanels key={runId} focusAddress={focusAddress} />
+          <LevelPanels key={runId} />
         </div>
         {status === 'timeout' && <TimeoutPanel />}
-      </div>
+      </motion.div>
 
       <StatusBar />
     </div>
@@ -62,7 +72,7 @@ export function BrowserWindow() {
 }
 
 /** All unlocked levels stay mounted (hidden when not on screen) so switching tabs never loses puzzle state. */
-function LevelPanels({ focusAddress }: { focusAddress: () => void }) {
+function LevelPanels() {
   const activeTab = useGame((s) => s.activeTab)
   const unlocked = useGame((s) => s.unlocked)
   const solved = useGame((s) => s.solved)
@@ -81,7 +91,7 @@ function LevelPanels({ focusAddress }: { focusAddress: () => void }) {
                 animate={active ? { opacity: 1, x: 0, y: 0 } : { opacity: 0, x: first ? 40 : 0, y: first ? 0 : 8 }}
                 transition={{ duration: first ? 0.4 : 0.2, ease: 'easeOut' }}
               >
-                {level === 1 ? <Level1History /> : level === 2 ? <Level2Consent /> : <Level3Exit focusAddress={focusAddress} />}
+                {level === 1 ? <Level1History /> : level === 2 ? <Level2Bookmarks /> : <Level3TaskManager />}
               </motion.div>
             )}
           </div>
