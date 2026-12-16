@@ -11,7 +11,7 @@ export function Tip({ label, children, side = 'bottom' }: { label: ReactNode; ch
         <T.Content
           side={side}
           sideOffset={6}
-          className="z-[60] rounded-lg border border-line-strong bg-raised px-2.5 py-1.5 text-xs text-ink shadow-xl"
+          className="z-[60] border border-line-strong bg-night px-2.5 py-1.5 text-xs text-paper shadow-xl"
         >
           {label}
         </T.Content>

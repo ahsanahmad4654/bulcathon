@@ -14,7 +14,7 @@ export function PopoverContent({ className, align = 'end', sideOffset = 8, ...pr
         sideOffset={sideOffset}
         collisionPadding={12}
         className={cn(
-          'glass z-50 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-line-strong p-4 text-sm text-ink shadow-2xl shadow-black/60 outline-none',
+          'z-50 w-[min(23rem,calc(100vw-1.5rem))] border border-line-strong bg-night p-4 text-sm text-paper shadow-[0_30px_80px_-20px_rgb(0_0_0/0.9)] outline-none',
           'data-[state=open]:animate-pop origin-(--radix-popover-content-transform-origin)',
           className,
         )}

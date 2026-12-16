@@ -32,6 +32,8 @@ export function useGameClock() {
       tick(now)
       const sec = Math.ceil(remainingMs(deadline, now) / 1000)
       if (sec !== lastSecond && sec <= 10 && sec > 0) sfx.tick()
+      // One glitch: a short flicker at 0:30 and 0:10, never repeating.
+      if (lastSecond > 0 && sec !== lastSecond && (sec === 30 || sec === 10)) useGame.getState().glitchNow()
       lastSecond = sec
     }, 100)
     return () => window.clearInterval(id)
@@ -58,4 +60,36 @@ export function useShortcuts(focusAddress: () => void) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [focusAddress])
+}
+
+const isTyping = (el: EventTarget | null) => {
+  const t = el as HTMLElement | null
+  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
+}
+
+/**
+ * Level keys, only for the level on screen: H opens the hint, Esc closes it,
+ * Enter checks the answer (when focus is not already on a control).
+ */
+export function useLevelKeys(level: 1 | 2 | 3, handlers: { onHint: () => void; onCloseHint: () => void; onCheck?: () => void }) {
+  const { onHint, onCloseHint, onCheck } = handlers
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const s = useGame.getState()
+      if (s.status !== 'playing' || s.activeTab !== level || e.ctrlKey || e.metaKey || e.altKey) return
+      if (isTyping(e.target)) return
+      const target = e.target as HTMLElement
+      if (e.key === 'h' || e.key === 'H') {
+        e.preventDefault()
+        onHint()
+      } else if (e.key === 'Escape') {
+        onCloseHint()
+      } else if (e.key === 'Enter' && onCheck && (target === document.body || target.tagName === 'MAIN')) {
+        e.preventDefault()
+        onCheck()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [level, onHint, onCloseHint, onCheck])
 }

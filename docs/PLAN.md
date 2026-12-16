@@ -1,4 +1,8 @@
-# THE LAST TAB — Game design & build plan
+# DEADLINK (working title: The Last Tab): game design & build plan
+
+> **Update:** the game was rebranded to **DEADLINK** using the team's brand guide and intro film. The
+> puzzles below did not change. The browser's voice is now short and cold, URLs use `deadlink://`, and
+> fragments are called A and B. See PROCESS.md, change #4.
 
 > BULCATHON 2026 · *Escape the Internet*
 

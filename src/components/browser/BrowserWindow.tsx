@@ -1,10 +1,13 @@
 import { motion, useAnimate, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useRef } from 'react'
+import type { LevelId } from '@/game/content'
 import { useShortcuts } from '@/game/hooks'
 import { useGame } from '@/game/store'
+import { Fog } from '@/components/brand/Haunting'
 import { Level1History } from '@/components/levels/Level1History'
 import { Level2Consent } from '@/components/levels/Level2Consent'
 import { Level3Exit } from '@/components/levels/Level3Exit'
+import { TimeoutPanel } from '@/components/screens/EndScreens'
 import { Hud } from './Hud'
 import { StatusBar } from './StatusBar'
 import { TabStrip } from './TabStrip'
@@ -13,26 +16,20 @@ import { Toolbar } from './Toolbar'
 export function BrowserWindow() {
   const addressRef = useRef<HTMLInputElement>(null)
   const activeTab = useGame((s) => s.activeTab)
-  const unlocked = useGame((s) => s.unlocked)
   const glitch = useGame((s) => s.glitch)
   const runId = useGame((s) => s.runId)
+  const status = useGame((s) => s.status)
   const [scope, animate] = useAnimate<HTMLDivElement>()
   const reduced = useReducedMotion()
+  const live = status === 'playing'
 
   const focusAddress = useCallback(() => addressRef.current?.focus(), [])
   useShortcuts(focusAddress)
 
-  // Glitch the viewport whenever LOOP "redirects" you (wrong answers, back/home, closing tabs).
+  // One glitch: a short flicker, under 200 ms. Nothing flashes, nothing jumps.
   useEffect(() => {
     if (glitch === 0 || !scope.current || reduced) return
-    void animate(
-      scope.current,
-      {
-        x: [0, -5, 6, -3, 2, 0],
-        filter: ['none', 'hue-rotate(70deg) saturate(2)', 'none', 'hue-rotate(-50deg)', 'none', 'none'],
-      },
-      { duration: 0.42, ease: 'linear' },
-    )
+    void animate(scope.current, { opacity: [1, 0.55, 1, 0.85, 1], x: [0, -3, 2, 0, 0] }, { duration: 0.18, ease: 'linear' })
   }, [glitch, animate, scope, reduced])
 
   useEffect(() => {
@@ -40,31 +37,56 @@ export function BrowserWindow() {
   }, [activeTab, scope])
 
   return (
-    <div className="relative mx-auto flex h-full w-full max-w-6xl flex-col overflow-hidden border-line bg-chrome shadow-[0_40px_120px_-30px_rgb(0_0_0/0.9),0_0_0_1px_rgb(255_255_255/0.03)] sm:rounded-2xl sm:border group-data-[fullscreen]/app:max-w-none group-data-[fullscreen]/app:rounded-none group-data-[fullscreen]/app:border-0">
-      <TabStrip />
-      <Toolbar ref={addressRef} />
-      <Hud />
+    <div className="night-sky relative flex h-full w-full flex-col overflow-hidden">
+      <Fog strength={0.8} />
+      {/* After 00:00 every puzzle action is switched off: the chrome and the levels go inert. */}
+      <div inert={!live} className="relative z-20">
+        <TabStrip />
+        <Toolbar ref={addressRef} />
+      </div>
+      <div className="relative z-10">
+        <Hud />
+      </div>
 
-      <div ref={scope} className="scanlines relative min-h-0 flex-1 overflow-y-auto scrollbar-thin bg-gradient-to-b from-abyss to-void">
+      <div ref={scope} className="scanlines relative min-h-0 flex-1 overflow-y-auto scrollbar-thin">
         {/* runId as key: Restart remounts every level, wiping all local puzzle state. */}
-        <div key={runId}>
-          {([1, 2, 3] as const).map((level) => (
-            <div key={level} role="tabpanel" id={`panel-${level}`} aria-labelledby={`tab-${level}`} hidden={activeTab !== level}>
-              {level <= unlocked && (
-                <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={activeTab === level ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
-                  transition={{ duration: 0.3, ease: 'easeOut' }}
-                >
-                  {level === 1 ? <Level1History /> : level === 2 ? <Level2Consent /> : <Level3Exit focusAddress={focusAddress} />}
-                </motion.div>
-              )}
-            </div>
-          ))}
+        <div inert={!live} hidden={status === 'timeout'}>
+          <LevelPanels key={runId} focusAddress={focusAddress} />
         </div>
+        {status === 'timeout' && <TimeoutPanel />}
       </div>
 
       <StatusBar />
     </div>
+  )
+}
+
+/** All unlocked levels stay mounted (hidden when not on screen) so switching tabs never loses puzzle state. */
+function LevelPanels({ focusAddress }: { focusAddress: () => void }) {
+  const activeTab = useGame((s) => s.activeTab)
+  const unlocked = useGame((s) => s.unlocked)
+  const solved = useGame((s) => s.solved)
+
+  return (
+    <>
+      {([1, 2, 3] as const).map((level) => {
+        const active = activeTab === level
+        // Level unlock: the newest open level slides in (400 ms). Other page changes: 200 ms fade, rising 8 px.
+        const first = level === unlocked && !solved[level as LevelId] && level > 1
+        return (
+          <div key={level} role="tabpanel" id={`panel-${level}`} aria-labelledby={`tab-${level}`} hidden={!active}>
+            {level <= unlocked && (
+              <motion.div
+                initial={false}
+                animate={active ? { opacity: 1, x: 0, y: 0 } : { opacity: 0, x: first ? 40 : 0, y: first ? 0 : 8 }}
+                transition={{ duration: first ? 0.4 : 0.2, ease: 'easeOut' }}
+              >
+                {level === 1 ? <Level1History /> : level === 2 ? <Level2Consent /> : <Level3Exit focusAddress={focusAddress} />}
+              </motion.div>
+            )}
+          </div>
+        )
+      })}
+    </>
   )
 }

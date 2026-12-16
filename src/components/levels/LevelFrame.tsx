@@ -1,68 +1,162 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowRight, KeyRound, Lightbulb, Sparkles } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { ArrowRight, Check, Diamond, Lightbulb, X } from 'lucide-react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { HINTS, LEVELS, type LevelId } from '@/game/content'
+import { useLevelKeys } from '@/game/hooks'
 import { useGame } from '@/game/store'
-import { Button } from '@/components/ui/button'
+import { Button, KeyCap } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
+export type Feedback = { id: number; text: string; lead?: string } | null
+
+/**
+ * Every level is built the same way:
+ * the puzzle on the left, and on the right "the question", one clear action and the optional hint.
+ * On a phone it becomes one column: question, puzzle, then the action.
+ */
 export function LevelFrame({
   level,
-  title,
+  kicker = 'The question',
+  question,
   story,
+  puzzleTitle,
+  puzzleNote,
+  action,
+  onCheck,
+  feedback,
+  reward,
   children,
 }: {
   level: LevelId
-  title: ReactNode
+  kicker?: string
+  question: string
   story: ReactNode
+  puzzleTitle: string
+  puzzleNote?: string
+  action?: ReactNode
+  onCheck?: () => void
+  feedback?: Feedback
+  reward?: ReactNode
   children: ReactNode
 }) {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-8 sm:py-10">
-      <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <p className="mb-2 inline-flex items-center gap-2 rounded-full border border-line bg-panel px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-mute">
-            <span className="text-violet">Level {level}</span>
-            <span aria-hidden>·</span>
-            {LEVELS[level].mechanic}
-          </p>
-          <h1 className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
-          <div className="mt-2 max-w-xl text-pretty text-[15px] leading-relaxed text-mute">{story}</div>
-        </div>
-        <HintBox level={level} />
-      </header>
-      {children}
+    <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
+      <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)] lg:gap-x-14">
+        <section aria-labelledby={`puzzle-${level}`} className="min-w-0">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
+            <div className="flex items-baseline gap-3">
+              <h2 id={`puzzle-${level}`} className="display text-[32px] sm:text-[44px]">
+                {puzzleTitle}
+              </h2>
+              {puzzleNote && <span className="label hidden text-[11px] text-ash sm:inline">{puzzleNote}</span>}
+            </div>
+            <ClueCount level={level} />
+          </div>
+          {children}
+        </section>
+
+        {/* Mobile: question first, action last. Desktop: one sticky column on the right. */}
+        <aside className="contents lg:sticky lg:top-8 lg:block lg:self-start">
+          <div className="order-first lg:order-none">
+            <p className="label text-signal">{kicker}</p>
+            <h2 className="display mt-3 text-[36px] text-balance sm:text-[48px]">{question}</h2>
+            <div className="mt-4 max-w-prose text-[17px] leading-[1.6] text-ash">{story}</div>
+          </div>
+
+          <div className="order-last mt-0 space-y-4 lg:order-none lg:mt-7">
+            {reward ?? (
+              <>
+                {action}
+                <FeedbackLine feedback={feedback ?? null} />
+              </>
+            )}
+            <HintBlock level={level} onCheck={reward ? undefined : onCheck} />
+          </div>
+        </aside>
+      </div>
     </div>
   )
 }
 
-function HintBox({ level }: { level: LevelId }) {
+function ClueCount({ level }: { level: LevelId }) {
+  const clues = useGame((s) => s.clues)
+  const ids = LEVELS[level].clues
+  const found = ids.filter((id) => clues[id]).length
+  const all = found === ids.length
+  return (
+    <p className={cn('label flex items-center gap-1.5 text-[11px]', all ? 'text-clear' : 'text-ash')}>
+      {all && <Check className="size-3.5" aria-hidden />}
+      Clue {found} of {ids.length} found
+    </p>
+  )
+}
+
+/** Wrong answer: the line shudders twice and turns red (300 ms). Never mocks, always says what to try. */
+export function FeedbackLine({ feedback }: { feedback: Feedback }) {
+  return (
+    <div aria-live="polite" className="min-h-6 text-[15px] leading-relaxed">
+      {feedback && (
+        <motion.p
+          key={feedback.id}
+          animate={{ x: [0, -6, 6, -6, 6, 0] }}
+          transition={{ duration: 0.3 }}
+          className="flex items-start gap-2.5 text-alarm"
+        >
+          <X className="mt-1 size-4 shrink-0" aria-hidden />
+          <span>
+            <strong className="font-semibold">{feedback.lead ?? 'Nothing happens.'}</strong> {feedback.text}{' '}
+            <span className="text-ash">Your fragments are safe.</span>
+          </span>
+        </motion.p>
+      )}
+    </div>
+  )
+}
+
+/** The optional hint. H opens it, Esc closes it. A hint points. It never gives the answer. */
+function HintBlock({ level, onCheck }: { level: LevelId; onCheck?: () => void }) {
   const shown = useGame((s) => s.hints[level])
   const takeHint = useGame((s) => s.takeHint)
   const solved = useGame((s) => s.solved[level])
+  const [open, setOpen] = useState(true)
+
+  const onHint = useCallback(() => {
+    if (useGame.getState().solved[level]) return
+    if (!useGame.getState().hints[level]) {
+      takeHint(level)
+      setOpen(true)
+    } else setOpen((o) => !o)
+  }, [level, takeHint])
+  const onCloseHint = useCallback(() => setOpen(false), [])
+  useLevelKeys(level, { onHint, onCloseHint, onCheck })
+
+  const visible = shown && open
 
   return (
-    <div className="shrink-0 sm:w-64">
-      <AnimatePresence mode="wait" initial={false}>
-        {shown ? (
+    <div className="space-y-3">
+      {!solved && (
+        <Button variant="hint" className="w-full" onClick={onHint} aria-expanded={visible} aria-controls={`hint-${level}`}>
+          <Lightbulb aria-hidden /> {shown ? (visible ? 'Hide hint' : 'Show hint') : 'Hint'} <KeyCap>H</KeyCap>
+        </Button>
+      )}
+      <AnimatePresence initial={false}>
+        {visible && (
           <motion.div
+            id={`hint-${level}`}
             key="hint"
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
             role="note"
             aria-label="Hint"
-            className="rounded-2xl border border-amber/30 bg-amber/[0.06] p-3.5 text-sm leading-relaxed text-ink"
+            className="border-l-2 border-flare bg-[#22160f] px-5 py-4"
           >
-            <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber">
-              <Lightbulb className="size-3.5" /> Hint
+            <p className="label flex items-center gap-2 text-[11px] text-flare">
+              <Lightbulb className="size-3.5" aria-hidden /> Hint, optional
             </p>
-            {HINTS[level]}
-          </motion.div>
-        ) : (
-          <motion.div key="btn" exit={{ opacity: 0 }}>
-            <Button variant="secondary" size="sm" onClick={() => takeHint(level)} disabled={solved} className="w-full sm:w-auto">
-              <Lightbulb className="text-amber" /> Need a hint?
-            </Button>
-            <p className="mt-1.5 text-xs text-faint sm:text-right">Optional. LOOP will notice.</p>
+            <p className="mt-2 text-[16px] leading-relaxed text-paper">{HINTS[level]}</p>
+            <p className="mt-2 text-xs text-ash">Esc closes it.</p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -70,39 +164,44 @@ function HintBox({ level }: { level: LevelId }) {
   )
 }
 
-/** Shown when a level is solved: the earned fragment + the next action. */
-export function RewardCard({
-  symbol,
+/** Correct: the fragment is yours. It drops in like a slip of paper, then one clear next step. */
+export function Reward({
+  letter,
   label,
   caption,
   next,
   onNext,
-  children,
 }: {
-  symbol: string
+  letter: 'A' | 'B'
   label: string
-  caption: string
+  caption: ReactNode
   next: string
   onNext: () => void
-  children?: ReactNode
 }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ type: 'spring', stiffness: 260, damping: 22 }}
-      className="relative mt-6 overflow-hidden rounded-2xl border border-mint/40 bg-gradient-to-br from-mint/[0.12] via-panel to-violet/[0.10] p-5 sm:p-6"
-      role="status"
-    >
-      <Sparkles className="absolute -right-2 -top-2 size-24 text-mint/10" aria-hidden />
-      <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-mint">
-        <KeyRound className="size-3.5" /> Fragment <span className="normal-case">{symbol}</span> recovered
-      </p>
-      <p className="mt-2 font-mono text-3xl font-bold tracking-[0.2em] text-ink sm:text-4xl">{label}</p>
-      <p className="mt-1 text-sm text-mute">{caption} It is now saved in your fragment bar.</p>
-      {children}
-      <Button onClick={onNext} className="mt-5" autoFocus>
-        {next} <ArrowRight />
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} role="status" className="space-y-4">
+      <div className="border-t border-clear pt-3">
+        <p className="label flex items-center gap-2 text-clear">
+          <Check className="size-4" aria-hidden /> Correct
+        </p>
+        <p className="mt-1.5 text-lg text-paper">Fragment {letter} is yours.</p>
+      </div>
+      <motion.div
+        initial={{ opacity: 0, y: -16, rotate: -5 }}
+        animate={{ opacity: 1, y: 0, rotate: -1.5 }}
+        transition={{ type: 'spring', stiffness: 220, damping: 16, delay: 0.1 }}
+        className="paper-slip relative px-5 py-4"
+      >
+        <span className="absolute -top-2 left-1/2 h-4 w-14 -translate-x-1/2 rotate-[3deg] bg-paper/60 shadow-sm" aria-hidden />
+        <p className="label flex items-center gap-1.5 text-[11px] text-void/70">
+          {letter === 'A' ? <Diamond className="size-3" strokeWidth={2.5} /> : <span className="inline-block size-3 rounded-full border-2 border-current" />}
+          Fragment {letter}
+        </p>
+        <p className="mt-1 font-mono text-[32px] font-medium leading-tight tracking-[0.14em]">{label}</p>
+      </motion.div>
+      <p className="text-[15px] leading-relaxed text-ash">{caption} It stays pinned at the top.</p>
+      <Button onClick={onNext} className="w-full" autoFocus>
+        {next} <ArrowRight aria-hidden />
       </Button>
     </motion.div>
   )

@@ -1,6 +1,5 @@
 import { Collapsible } from 'radix-ui'
-import { motion } from 'motion/react'
-import { ChevronDown, Cookie as CookieIcon, Play, ShieldCheck, TriangleAlert } from 'lucide-react'
+import { ArrowRight, ChevronDown, Cookie as CookieIcon, Play, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { COOKIES, FRAGMENT_BETA, type Cookie } from '@/game/content'
@@ -8,7 +7,7 @@ import { useGame } from '@/game/store'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
-import { LevelFrame, RewardCard } from './LevelFrame'
+import { LevelFrame, Reward, type Feedback } from './LevelFrame'
 
 const allOn = () => Object.fromEntries(COOKIES.map((c) => [c.id, true])) as Record<string, boolean>
 
@@ -20,54 +19,74 @@ export function Level2Consent() {
   const glitchNow = useGame((s) => s.glitchNow)
   const setTab = useGame((s) => s.setTab)
   const [enabled, setEnabled] = useState(allOn)
-  const [feedback, setFeedback] = useState<{ id: number; text: string } | null>(null)
+  const [feedback, setFeedback] = useState<Feedback>(null)
   const locked = solved || status !== 'playing'
 
   const save = () => {
     const result = submitCookies(enabled)
     if (!result) return
-    setFeedback(result.ok ? null : { id: Date.now(), text: result.message })
+    setFeedback(result.ok ? null : { id: Date.now(), text: result.message, lead: 'Not saved.' })
   }
 
   const acceptAll = () => {
     setEnabled(allOn())
     glitchNow()
-    say('LOOP: Thank you for your data! Every cookie is back on. You are welcome.')
-    setFeedback({ id: Date.now(), text: 'Accept all switched every cookie back on, trackers included.' })
+    say('every cookie is back on. the trackers thank you.')
+    setFeedback({ id: Date.now(), lead: 'Every cookie is back on.', text: 'Accept all switched the trackers on too.' })
   }
 
   const rejectAll = () => {
-    say('LOOP: Reject all? Then sid goes too, and this tab dies. Your choice…')
-    toast.warning('Reject all is a trap', {
+    say('reject all would take the essential cookies too. the tab would die.')
+    toast('Reject all is a trap', {
       description: 'It would delete the essential cookies too, and the tab would crash. Choose one by one.',
+      icon: <X className="size-4 text-alarm" />,
     })
   }
 
   return (
     <LevelFrame
       level={2}
-      title="We value your privacy*"
+      question="Switch off what watches you."
       story={
         <>
-          The consent banner never goes away. LOOP pre-ticked everything. Switch <strong className="text-ink">off</strong>{' '}
-          every cookie that tracks you, and keep the essential ones <strong className="text-ink">on</strong>, or the tab
-          crashes. <span className="text-faint">*we do not.</span>
+          The consent banner never goes away, and everything is pre-ticked. Turn <span className="text-paper">off</span>{' '}
+          every cookie that tracks you. Keep the essential ones <span className="text-paper">on</span>, or the tab crashes.
+          Names can lie.
         </>
+      }
+      puzzleTitle="Cookie preferences"
+      puzzleNote="We value your privacy*"
+      onCheck={save}
+      feedback={feedback}
+      action={
+        <Button className="w-full" onClick={save} disabled={locked}>
+          Save preferences <ArrowRight aria-hidden />
+        </Button>
+      }
+      reward={
+        solved ? (
+          <Reward
+            letter="B"
+            label={FRAGMENT_BETA.label}
+            caption="With the trackers gone, the exit_token cookie finally showed its value. It looks encrypted."
+            next="Open level 3"
+            onNext={() => setTab(3)}
+          />
+        ) : undefined
       }
     >
       {/* The "page" behind the banner: an endless feed */}
-      <div className="relative overflow-hidden rounded-2xl border border-line">
+      <div className="relative overflow-hidden border border-line">
         <FakeFeed />
-        <div className="relative z-10 m-2 rounded-2xl border border-line-strong bg-chrome/95 shadow-2xl shadow-black/60 backdrop-blur-md sm:m-6">
+        <div className="relative z-10 m-3 border border-line-strong bg-night/95 shadow-[0_30px_80px_-20px_rgb(0_0_0/0.95)] backdrop-blur-sm sm:m-8">
           <div className="flex items-start gap-3 border-b border-line p-4 sm:p-5">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber/15 text-amber" aria-hidden>
+            <span className="grid size-10 shrink-0 place-items-center border border-flare/60 text-flare" aria-hidden>
               <CookieIcon className="size-5" />
             </span>
             <div>
-              <h2 className="font-semibold">Cookie preferences</h2>
-              <p className="text-sm text-mute">
-                Names can be misleading. Open <span className="text-ink">Details</span> to see where each cookie really
-                comes from.
+              <p className="font-semibold">This site uses cookies</p>
+              <p className="text-sm text-ash">
+                Open <span className="text-paper">Details</span> to see where each cookie really comes from.
               </p>
             </div>
           </div>
@@ -86,45 +105,18 @@ export function Level2Consent() {
           </ul>
 
           {!solved && (
-            <div className="flex flex-col gap-3 border-t border-line p-4 sm:flex-row sm:items-center sm:p-5">
-              <div className="flex gap-2">
-                <Button variant="ghost" size="sm" onClick={rejectAll} disabled={locked}>
-                  Reject all
-                </Button>
-                <Button variant="secondary" size="sm" onClick={acceptAll} disabled={locked}>
-                  Accept all
-                </Button>
-              </div>
-              <Button onClick={save} disabled={locked} className="sm:ml-auto">
-                <ShieldCheck /> Save preferences
+            <div className="flex flex-wrap items-center gap-2 border-t border-line p-4 sm:p-5">
+              <Button variant="ghost" size="sm" onClick={rejectAll} disabled={locked}>
+                Reject all
               </Button>
+              <Button variant="paper" size="sm" onClick={acceptAll} disabled={locked}>
+                Accept all
+              </Button>
+              <span className="ml-auto text-xs text-faint">*we do not.</span>
             </div>
           )}
         </div>
       </div>
-
-      <div aria-live="polite" className="mt-3 min-h-6 text-sm">
-        {feedback && !solved && (
-          <motion.p
-            key={feedback.id}
-            animate={{ x: [0, -6, 6, -4, 4, 0] }}
-            transition={{ duration: 0.4 }}
-            className="flex items-start gap-2 text-rose"
-          >
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {feedback.text}
-          </motion.p>
-        )}
-      </div>
-
-      {solved && (
-        <RewardCard
-          symbol="β"
-          label={FRAGMENT_BETA.label}
-          caption="With the trackers gone, the exit_token cookie finally showed its value. It looks encrypted."
-          next="Open the Exit tab"
-          onNext={() => setTab(3)}
-        />
-      )}
     </LevelFrame>
   )
 }
@@ -147,47 +139,36 @@ function CookieRow({
 
   return (
     <li>
-      <Collapsible.Root
-        onOpenChange={(open) => open && revealClue('cookie-details', 'Inspected cookie details: real domains')}
-      >
-        <div className="flex items-center gap-3 px-4 py-3 sm:px-5">
+      <Collapsible.Root onOpenChange={(open) => open && revealClue('cookie-details', 'Opened the cookie details: real domains')}>
+        <div className="flex min-h-14 items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-5">
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-x-2 font-mono text-sm font-semibold">
               {cookie.name}
-              {solved && cookie.tracker && (
-                <span className="rounded bg-rose/15 px-1.5 py-0.5 font-sans text-[10px] font-bold tracking-wider text-rose">
-                  TRACKER · BLOCKED
-                </span>
-              )}
+              {solved && cookie.tracker && <span className="label font-sans text-[10px] text-alarm">✕ Tracker · blocked</span>}
             </p>
-            <p className="truncate text-xs text-mute">{cookie.purpose}</p>
+            <p className="truncate text-xs text-ash">{cookie.purpose}</p>
           </div>
           <Collapsible.Trigger asChild>
-            <button className="group flex h-9 items-center gap-1 rounded-lg px-2 text-xs text-mute hover:bg-raised hover:text-ink">
+            <button className="group flex h-11 items-center gap-1 px-2 text-xs text-ash outline-offset-[-2px] hover:bg-paper/[0.06] hover:text-paper">
               Details
               <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" aria-hidden />
             </button>
           </Collapsible.Trigger>
-          <div className="flex w-[4.5rem] items-center justify-end gap-2">
-            <span className={cn('w-6 text-right font-mono text-[10px] font-bold', on ? 'text-mint' : 'text-faint')} aria-hidden>
-              {on ? 'ON' : 'OFF'}
+          <div className="flex w-[5.25rem] items-center justify-end gap-2">
+            <span className={cn('label w-8 text-right font-mono text-[10px] tracking-wider', on ? 'text-paper' : 'text-faint')} aria-hidden>
+              {on ? 'On' : 'Off'}
             </span>
-            <Switch
-              checked={on}
-              onCheckedChange={onChange}
-              disabled={disabled}
-              aria-label={`${cookie.name} cookie, ${on ? 'on' : 'off'}`}
-            />
+            <Switch checked={on} onCheckedChange={onChange} disabled={disabled} aria-label={`${cookie.name} cookie, ${on ? 'on' : 'off'}`} />
           </div>
         </div>
         <Collapsible.Content className="overflow-hidden data-[state=open]:animate-pop">
-          <dl className="mx-4 mb-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-xl border border-line bg-void/60 px-3 py-2.5 font-mono text-xs sm:mx-5">
-            <dt className="text-faint">Domain</dt>
-            <dd className="text-ink">{cookie.domain}</dd>
-            <dt className="text-faint">Expires</dt>
-            <dd className="text-ink">{cookie.expires}</dd>
-            <dt className="text-faint">Value</dt>
-            <dd className={isToken ? 'text-violet' : 'text-mute'}>
+          <dl className="mx-4 mb-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-l-2 border-line-strong bg-void/70 px-3 py-2.5 font-mono text-xs sm:mx-5">
+            <dt className="text-ash">Domain</dt>
+            <dd className="text-paper">{cookie.domain}</dd>
+            <dt className="text-ash">Expires</dt>
+            <dd className="text-paper">{cookie.expires}</dd>
+            <dt className="text-ash">Value</dt>
+            <dd className={isToken ? 'text-lilac' : 'text-ash'}>
               {isToken ? (solved ? <Scramble text={FRAGMENT_BETA.label} /> : '••••••• (hidden while trackers are on)') : '[ok]'}
             </dd>
           </dl>
@@ -220,15 +201,15 @@ function Scramble({ text }: { text: string }) {
 function FakeFeed() {
   const items = ['10 tabs you won’t believe are still open', 'Autoplay: next video in 3…', 'People also scrolled', 'Just one more post', 'Trending in your loop']
   return (
-    <div className="absolute inset-0 grid grid-cols-2 gap-3 p-4 opacity-40 blur-[3px] sm:grid-cols-3" aria-hidden>
+    <div className="absolute inset-0 grid grid-cols-2 gap-3 p-4 opacity-35 blur-[3px] sm:grid-cols-3" aria-hidden>
       {Array.from({ length: 9 }).map((_, i) => (
-          <div key={i} className="rounded-xl border border-line bg-panel p-3">
-            <div className="mb-2 grid aspect-video place-items-center rounded-lg bg-gradient-to-br from-violet/30 to-mint/20">
-              <Play className="size-6 text-ink/60" />
-            </div>
-            <p className="text-xs text-mute">{items[i % items.length]}</p>
+        <div key={i} className="border border-line bg-night p-3">
+          <div className="mb-2 grid aspect-video place-items-center bg-gradient-to-br from-violet/35 to-void">
+            <Play className="size-6 text-paper/60" />
           </div>
-        ))}
+          <p className="text-xs text-ash">{items[i % items.length]}</p>
+        </div>
+      ))}
     </div>
   )
 }

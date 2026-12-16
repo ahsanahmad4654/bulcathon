@@ -6,11 +6,16 @@ export const TOTAL_MS = 5 * 60 * 1000
 
 export type LevelId = 1 | 2 | 3
 
-export const LEVELS: Record<LevelId, { title: string; url: string; short: string; mechanic: string }> = {
-  1: { title: 'History', url: 'loop://history', short: 'History', mechanic: 'Arrange' },
-  2: { title: 'Consent', url: 'loop://consent', short: 'Consent', mechanic: 'Deduce' },
-  3: { title: 'Exit', url: 'loop://exit', short: 'Exit', mechanic: 'Decode' },
+export type ClueId = 'downloads' | 'padlock' | 'cookie-details' | 'extension'
+
+export const LEVELS: Record<LevelId, { title: string; url: string; mechanic: string; clues: ClueId[] }> = {
+  1: { title: 'History', url: 'deadlink://level-1/history', mechanic: 'Arrange', clues: ['downloads'] },
+  2: { title: 'Consent', url: 'deadlink://level-2/consent', mechanic: 'Deduce', clues: ['padlock', 'cookie-details'] },
+  3: { title: 'Exit', url: 'deadlink://level-3/exit', mechanic: 'Decode', clues: ['extension'] },
 }
+
+/** Where every redirect ends up. */
+export const HOME_URL = 'deadlink://home'
 
 /* ───────────── Level 1 · History (arranging) ───────────── */
 

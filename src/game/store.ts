@@ -1,11 +1,11 @@
 import { create } from 'zustand'
-import { FRAGMENT_ALPHA, FRAGMENT_BETA, LEVELS, TOTAL_MS, type LevelId } from './content'
+import { FRAGMENT_ALPHA, FRAGMENT_BETA, HOME_URL, LEVELS, TOTAL_MS, type ClueId, type LevelId } from './content'
 import { canAct, checkCookies, checkExit, checkHistory, remainingMs, type CheckResult, type GameStatus } from './rules'
 import { setMuted, sfx } from './sfx'
 
 export type LogKind = 'clue' | 'hint' | 'wrong' | 'solve' | 'escape'
 export type LogEntry = { remaining: number; text: string; kind: LogKind }
-export type ClueId = 'downloads' | 'padlock' | 'cookie-details' | 'extension' | 'address'
+export type { ClueId }
 
 type Flags = Record<LevelId, boolean>
 const noFlags = (): Flags => ({ 1: false, 2: false, 3: false })
@@ -29,6 +29,9 @@ type RunState = {
 type Store = RunState & {
   runId: number
   muted: boolean
+  /** The intro video plays once per visit; Restart goes straight to the Start page. */
+  introSeen: boolean
+  setIntroSeen: (seen: boolean) => void
   start: () => void
   restart: () => void
   tick: (now: number) => void
@@ -43,20 +46,19 @@ type Store = RunState & {
   toggleMute: () => void
 }
 
-/** LOOP's voice: the narrator that reacts to everything you do. */
+/**
+ * The browser's voice. Short and cold. The browser is the villain; the player is never mocked.
+ * (Kept under the old LOOP_LINES name so the store API did not change.)
+ */
 export const LOOP_LINES = {
-  idle: 'LOOP: Welcome back. You never really left.',
-  start: 'LOOP: Five minutes? Sure. Nobody leaves in five minutes.',
-  wrong: [
-    'LOOP: Wrong. Stay a little longer.',
-    'LOOP: That was adorable. Try again.',
-    'LOOP: Every mistake is more time with me.',
-    'LOOP: Mm-hm. Keep scrolling.',
-  ],
-  hint: 'LOOP: Asking for help? I will remember that.',
-  solve1: 'LOOP: You rewound your history? That is… unusual.',
-  solve2: 'LOOP: You turned off my trackers. I cannot see you now. I do not like it.',
-  locked: 'LOOP: That tab is locked. Like you.',
+  idle: 'every exit leads back here.',
+  start: 'five minutes. the clock is running.',
+  wrong: ['nothing happens. your fragments are safe.', 'the tab stays open. try another way.', 'still here. nothing is lost.'],
+  hint: 'a hint points. it never gives the answer.',
+  solve1: 'fragment A is yours. level 2 is open.',
+  solve2: 'fragment B is yours. nothing is watching now.',
+  locked: 'that level is still locked.',
+  timeout: "time's up. the tab stays open.",
 }
 
 const fresh = (): RunState => ({
@@ -114,6 +116,8 @@ export const useGame = create<Store>((set, get) => {
     ...fresh(),
     runId: 0,
     muted: false,
+    introSeen: false,
+    setIntroSeen: (introSeen) => set({ introSeen }),
 
     start: () => {
       if (get().status !== 'intro') return
@@ -128,6 +132,7 @@ export const useGame = create<Store>((set, get) => {
       const s = get()
       if (s.status === 'playing' && s.deadline !== null && now >= s.deadline) {
         set({ status: 'timeout', endedRemaining: 0 })
+        say(LOOP_LINES.timeout)
         sfx.timeout()
       }
     },
@@ -165,7 +170,7 @@ export const useGame = create<Store>((set, get) => {
       const result = checkHistory(order)
       if (!result.ok) return fail(1, result)
       set({ fragments: { ...get().fragments, alpha: true } })
-      addLog(`Rewound the history (S·H·I·F·T) and recovered fragment α: ${FRAGMENT_ALPHA.label}`, 'solve')
+      addLog(`Put the history back in order. The first letters spell SHIFT. Fragment A: ${FRAGMENT_ALPHA.label}`, 'solve')
       say(LOOP_LINES.solve1)
       advance(1)
       return result
@@ -176,7 +181,7 @@ export const useGame = create<Store>((set, get) => {
       const result = checkCookies(enabled)
       if (!result.ok) return fail(2, result)
       set({ fragments: { ...get().fragments, beta: true } })
-      addLog(`Rejected the 4 trackers and read the exit_token: ${FRAGMENT_BETA.label}`, 'solve')
+      addLog(`Switched off the 4 trackers and kept the essentials. The exit_token showed Fragment B: ${FRAGMENT_BETA.label}`, 'solve')
       say(LOOP_LINES.solve2)
       advance(2)
       return result
@@ -189,12 +194,12 @@ export const useGame = create<Store>((set, get) => {
       if (s.unlocked < 3 || s.activeTab !== 3) {
         set((st) => ({ glitch: st.glitch + 1 }))
         sfx.glitch()
-        return { ok: false, message: 'Every address leads back to loop://home.' }
+        return { ok: false, message: `Every address leads back to ${HOME_URL}.` }
       }
       const result = checkExit(raw, s.fragments.alpha, s.fragments.beta)
       if (!result.ok) return fail(3, result)
       const remaining = remainingNow()
-      addLog(`Decoded RIIOLQH with SHIFT ◀ 3 → OFFLINE and typed it into the address bar`, 'escape')
+      addLog(`Shifted ${FRAGMENT_BETA.label} back 3 letters to OFFLINE and typed it into the address bar`, 'escape')
       set((st) => ({ status: 'escaped', endedRemaining: remaining, solved: { ...st.solved, 3: true } }))
       sfx.escape()
       return result

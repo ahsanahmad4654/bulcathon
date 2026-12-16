@@ -1,6 +1,6 @@
 # Build process & evidence
 
-How *The Last Tab* was built, including changes we made and tested, as the rules ask under
+How *DEADLINK* (first built under the working title *The Last Tab*) was built, including changes we made and tested, as the rules ask under
 **"Show your process"**.
 
 ## Workflow
@@ -80,6 +80,38 @@ it('a correct answer submitted after 00:00 never wins', () => {
   We moved the α + β = ??????? panel and the decoder above it.
 - **Mobile address bar.** The placeholder "Type the true address…" was cut off at 390 px wide. We
   shortened it to "Type the way out…".
+
+## Change we made and tested #4: the DEADLINK rebrand and the intro film
+
+**The change.** We received a brand guide (DEADLINK: violet night, one sharp lime; Anton, IBM Plex
+Sans and IBM Plex Mono; square corners; a strict colour, motion and voice system) and a 5-second
+intro film. We rebuilt every screen to match it and kept all three puzzles exactly as they were.
+The page now opens on the full-window film (muted so browsers allow autoplay; `Esc`, `Space` or
+*Skip intro* skips it), then fades to a Start page built over a still from the same film. The level
+header, fragment slips, clock states, level tracker, hint block, time-up panel and escape case file
+follow the guide's component sheet. The browser's voice was rewritten to be short and cold and to
+never mock the player.
+
+**Bugs the screenshot runs caught, and the fixes:**
+
+- **The page went blank on load.** The film's `onTimeUpdate` handler read `e.currentTarget` inside
+  a deferred React state updater, where it is already `null`. We now read the value first, then set
+  state.
+- **The film's progress bar never filled.** Tailwind v4's `scale-x-0` sets the CSS `scale`
+  property, which sits on top of the `transform: scaleX()` we animated. We removed the class and
+  set the start value inline.
+- **The burned-in caption was cut off.** On a 16:10 screen, `object-cover` cropped the film's left
+  edge, where "You opened a dead link." sits. The film now anchors at 15% from the left and uses
+  `object-contain` on portrait screens, so phones see the whole frame and its captions.
+- **The severed-link animation was clipped.** The two halves of the mark move outside the SVG's
+  viewBox. We added `overflow: visible`.
+- **A whisper overlapped the title on phones.** We moved it up.
+
+**How we tested it.** `tsc`, `oxlint` and all 19 unit tests pass, and the production build works.
+A Playwright script drove Microsoft Edge through the whole flow at 1389×868 and at 390×844 with
+touch: the intro film, the Start page, every level (with one wrong answer, the hint and each clue),
+the escape case file, Restart, low time (00:54) and time-up (00:00, puzzle actions switched off, `R`
+restarts). Both runs ended with no console errors.
 
 ## Test results
 

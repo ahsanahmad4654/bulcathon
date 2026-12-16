@@ -12,24 +12,16 @@ import {
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { motion } from 'motion/react'
-import { ChevronDown, ChevronUp, GripVertical, Inbox, LifeBuoy, MessagesSquare, RotateCcw, Search, Trash2, TriangleAlert } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronUp, GripVertical, Inbox, LifeBuoy, MessagesSquare, Search, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { FRAGMENT_ALPHA, HISTORY_SCRAMBLED, HISTORY_SOLUTION, type HistoryEntry } from '@/game/content'
 import { useGame } from '@/game/store'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { LevelFrame, RewardCard } from './LevelFrame'
+import { LevelFrame, Reward, type Feedback } from './LevelFrame'
 
 const BY_ID = Object.fromEntries(HISTORY_SOLUTION.map((e) => [e.id, e])) as Record<string, HistoryEntry>
 const ICONS = { search: Search, help: LifeBuoy, inbox: Inbox, forum: MessagesSquare, trash: Trash2 }
-const TINTS = {
-  search: 'bg-sky-400/15 text-sky-300',
-  help: 'bg-amber/15 text-amber',
-  inbox: 'bg-violet/15 text-violet',
-  forum: 'bg-mint/15 text-mint',
-  trash: 'bg-rose/15 text-rose',
-}
 
 export function Level1History() {
   const solved = useGame((s) => s.solved[1])
@@ -37,7 +29,7 @@ export function Level1History() {
   const setTab = useGame((s) => s.setTab)
   const status = useGame((s) => s.status)
   const [order, setOrder] = useState<string[]>(HISTORY_SCRAMBLED)
-  const [feedback, setFeedback] = useState<{ id: number; text: string } | null>(null)
+  const [feedback, setFeedback] = useState<Feedback>(null)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -72,78 +64,61 @@ export function Level1History() {
   return (
     <LevelFrame
       level={1}
-      title="Your history is corrupted"
+      question="Put it back in order."
       story={
         <>
-          LOOP scrambled your session. The <strong className="text-ink">Back</strong> button can't take you anywhere
-          until these five pages are back in the order you <em>actually</em> visited them. Put them in order, oldest at
-          the top, then rewind.
+          The tab scrambled your session. <span className="text-paper">Back</span> goes nowhere until these five pages are
+          in the order you really visited them. Oldest at the top, then rewind. The times are missing. Something in the
+          browser still has them.
         </>
       }
+      puzzleTitle="Session history"
+      puzzleNote="Oldest first"
+      onCheck={rewind}
+      feedback={feedback}
+      action={
+        <Button className="w-full" onClick={rewind} disabled={status !== 'playing'}>
+          Rewind history <ArrowRight aria-hidden />
+        </Button>
+      }
+      reward={
+        solved ? (
+          <Reward
+            letter="A"
+            label={FRAGMENT_ALPHA.label}
+            caption="The first letters of your history spell S·H·I·F·T, and the rewind left one more note: ◀ 3."
+            next="Open level 2"
+            onNext={() => setTab(2)}
+          />
+        ) : undefined
+      }
     >
-      <section aria-labelledby="history-heading" className="rounded-2xl border border-line bg-panel/70 p-2 sm:p-3">
-        <div className="flex items-center justify-between px-2 pb-2 pt-1">
-          <h2 id="history-heading" className="text-sm font-semibold">
-            Session history <span className="font-normal text-faint">· oldest first</span>
-          </h2>
-          <span className="hidden text-xs text-faint sm:inline">Drag, or use the ↑ ↓ buttons</span>
-        </div>
-
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={onDragEnd}
-          modifiers={[restrictToVerticalAxis, restrictToParentElement]}
-          accessibility={{ announcements }}
-        >
-          <SortableContext items={order} strategy={verticalListSortingStrategy}>
-            <ol className="relative space-y-2">
-              {order.map((id, i) => (
-                <HistoryRow
-                  key={id}
-                  entry={BY_ID[id]}
-                  index={i}
-                  solved={solved}
-                  disabled={solved || status !== 'playing'}
-                  onUp={() => move(i, i - 1)}
-                  onDown={() => move(i, i + 1)}
-                />
-              ))}
-            </ol>
-          </SortableContext>
-        </DndContext>
-      </section>
-
-      {!solved && (
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <Button size="lg" onClick={rewind} disabled={status !== 'playing'}>
-            <RotateCcw /> Rewind history
-          </Button>
-          <div aria-live="polite" className="min-h-6 text-sm">
-            {feedback && (
-              <motion.p
-                key={feedback.id}
-                initial={{ x: 0 }}
-                animate={{ x: [0, -6, 6, -4, 4, 0] }}
-                transition={{ duration: 0.4 }}
-                className="flex items-center gap-2 text-rose"
-              >
-                <TriangleAlert className="size-4 shrink-0" aria-hidden /> {feedback.text}
-              </motion.p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {solved && (
-        <RewardCard
-          symbol="α"
-          label={FRAGMENT_ALPHA.label}
-          caption="The first letters of your history spell S·H·I·F·T, and the rewind left one more note: ◀ 3."
-          next="Open the Consent tab"
-          onNext={() => setTab(2)}
-        />
-      )}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={onDragEnd}
+        modifiers={[restrictToVerticalAxis, restrictToParentElement]}
+        accessibility={{ announcements }}
+      >
+        <SortableContext items={order} strategy={verticalListSortingStrategy}>
+          <ol className="relative border-t border-line">
+            {order.map((id, i) => (
+              <HistoryRow
+                key={id}
+                entry={BY_ID[id]}
+                index={i}
+                solved={solved}
+                disabled={solved || status !== 'playing'}
+                onUp={() => move(i, i - 1)}
+                onDown={() => move(i, i + 1)}
+              />
+            ))}
+          </ol>
+        </SortableContext>
+      </DndContext>
+      <p className="mt-3 text-sm text-ash">
+        {solved ? 'Every page is back where it was.' : 'Drag a row by its grip, or use the arrow buttons. Keyboard: Space picks up, arrows move.'}
+      </p>
     </LevelFrame>
   )
 }
@@ -174,9 +149,9 @@ function HistoryRow({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        'relative flex items-center gap-2 rounded-xl border bg-chrome p-2 pr-1.5 sm:gap-3',
-        isDragging ? 'z-10 border-violet shadow-2xl shadow-violet/20' : 'border-line',
-        solved && 'border-mint/30',
+        'relative flex min-h-[68px] items-center gap-2 border-b border-l-2 border-b-line bg-void/40 pr-1.5 sm:gap-4 sm:pr-3',
+        isDragging ? 'z-10 border-l-signal bg-dusk shadow-[0_20px_50px_-15px_rgb(0_0_0/0.9)]' : 'border-l-transparent',
+        solved && 'border-l-clear/70',
       )}
     >
       <button
@@ -185,39 +160,35 @@ function HistoryRow({
         {...listeners}
         aria-label={`Drag ${entry.title}, position ${index + 1} of 5`}
         disabled={disabled}
-        className="grid h-11 w-7 shrink-0 touch-none place-items-center rounded-lg text-faint hover:bg-raised hover:text-ink disabled:opacity-30 data-[dragging]:cursor-grabbing"
-        style={{ cursor: disabled ? 'default' : 'grab' }}
+        className="grid h-12 w-8 shrink-0 touch-none place-items-center text-faint outline-offset-[-2px] hover:text-paper disabled:opacity-30"
+        style={{ cursor: disabled ? 'default' : isDragging ? 'grabbing' : 'grab' }}
       >
         <GripVertical className="size-4" />
       </button>
-      <span className="w-5 shrink-0 text-center font-mono text-xs text-faint" aria-hidden>
-        {index + 1}
+      <span className={cn('w-12 shrink-0 font-mono text-sm tabular-nums sm:w-14', solved ? 'text-clear' : 'text-faint')} aria-hidden>
+        {solved ? entry.time : '--:--'}
       </span>
-      <span className={cn('grid size-10 shrink-0 place-items-center rounded-xl', TINTS[entry.icon])} aria-hidden>
-        <Icon className="size-[18px]" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-medium">
+      <Icon className="hidden size-[18px] shrink-0 text-ash sm:block" aria-hidden />
+      <span className="min-w-0 flex-1 py-2">
+        <span className="block truncate text-[17px] font-semibold">
           {solved ? (
             <>
-              <span className="rounded bg-mint px-1 font-mono font-bold text-void">{entry.title[0]}</span>
+              <span className="mr-0.5 bg-signal px-1 font-mono text-void">{entry.title[0]}</span>
               {entry.title.slice(1)}
             </>
           ) : (
             entry.title
           )}
         </span>
-        <span className="block truncate font-mono text-xs text-faint">{entry.domain}</span>
+        <span className="block truncate font-mono text-[13px] text-ash">{entry.domain}</span>
       </span>
-      {solved ? (
-        <span className="mr-2 font-mono text-xs text-mint">{entry.time}</span>
-      ) : (
-        <span className="flex shrink-0 flex-col sm:flex-row">
+      {!solved && (
+        <span className="flex shrink-0 gap-1.5">
           <button
             onClick={onUp}
             disabled={disabled || index === 0}
             aria-label={`Move ${entry.title} up`}
-            className="grid size-9 place-items-center rounded-lg text-mute hover:bg-raised hover:text-ink disabled:opacity-25 sm:size-10"
+            className="grid size-11 place-items-center border border-line-strong text-paper hover:border-paper disabled:border-line disabled:text-faint/50"
           >
             <ChevronUp className="size-4" />
           </button>
@@ -225,7 +196,7 @@ function HistoryRow({
             onClick={onDown}
             disabled={disabled || index === 4}
             aria-label={`Move ${entry.title} down`}
-            className="grid size-9 place-items-center rounded-lg text-mute hover:bg-raised hover:text-ink disabled:opacity-25 sm:size-10"
+            className="grid size-11 place-items-center border border-line-strong text-paper hover:border-paper disabled:border-line disabled:text-faint/50"
           >
             <ChevronDown className="size-4" />
           </button>

@@ -1,14 +1,17 @@
-# The Last Tab · *Escape the Internet*
+# DEADLINK · *Escape the Internet*
 
 > BULCATHON 2026 · Vibe Coding / Web Development
 
-The last tab will not close. Every exit leads back to `loop://home`. **LOOP**, the recommendation
-algorithm that runs this browser, wants you to stay forever. You have **five minutes** to break the
-loop.
+*Every exit leads back here.* You opened a dead link, and its last tab will not close. Every exit
+leads back to `deadlink://home`. You have **five minutes** to find two fragments and use them both
+to cut the link.
 
-*The Last Tab* is a web escape room set inside a fictional browser. Every puzzle is built from a
+*DEADLINK* is a web escape room set inside a fictional browser. Every puzzle is built from a
 familiar part of a browser: the **history list**, **Downloads**, the **cookie consent banner**,
 the **padlock (site info)**, **extensions** and the **address bar**.
+
+The page opens with a short, muted intro film (it plays full window; `Esc`, `Space` or *Skip intro*
+skips it). Then the Start page settles in over the same picture. **Replay intro** plays it again.
 
 ## How to play
 
@@ -20,13 +23,36 @@ the **padlock (site info)**, **extensions** and the **address bar**.
 | | Mouse / touch | Keyboard |
 |---|---|---|
 | Use anything | tap / click | `Tab`, then `Enter` / `Space` |
+| Check an answer | the lime button | `Enter` |
+| Hint | the orange **Hint** button | `H` opens it, `Esc` closes it |
 | Reorder the history | drag the ⋮⋮ grip, or ↑ ↓ buttons | `Space` to pick up, `↑ ↓` to move, `Space` to drop |
 | Address bar | tap it | `Ctrl/⌘ + L` or `/` |
 | Switch tabs | tap a tab | `Alt + 1 / 2 / 3` |
 | Full screen | opens on **Start**; toolbar ⤢ button re-enters it | `Esc` leaves it |
+| Restart after an ending | **Restart** | `R` |
 
-Each level has one optional **hint**. The escape screen replays *how you escaped*, and its title
-changes with the hints you used, your wrong answers and the time you had left.
+Each level has one optional **hint**. A hint points; it never gives the answer. The escape screen
+shows a paper case file of *how you got out*, and your ending changes with the hints you used, your
+wrong answers and the time you had left.
+
+## Brand and design
+
+The UI follows the DEADLINK brand guide: *violet night, one sharp lime*.
+
+- **Colour:** Void `#0C0714` ground, Violet `#7B4DFF` for glows only (never text), Paper `#EFEBF7`
+  text, Ash `#A99FC4` quiet text, Signal lime `#C8F235` for the next action, Lilac `#B79CFF` for
+  Fragment B, Flare `#FFA63D` for hints and low time, Alarm `#FF5C7A` for errors and time up, Clear
+  `#4FE3B0` for correct and escaped. Colour never works alone: every state also has a symbol and a
+  word (✓ Cleared, ◇ You are here, 🔒 Locked, ⚠ Low time, ✕ Time up).
+- **Type:** Anton for loud lines (always caps), IBM Plex Sans for reading, IBM Plex Mono for the
+  clock and the browser's voice.
+- **Parts:** square corners, hairlines, one clear action per screen, controls 56 px tall (44 px at
+  the least), focus ring 2 px paper, 4 px away.
+- **Motion:** page change 200 ms fade rising 8 px; a new level slides in over 400 ms; a wrong answer
+  shudders twice in 300 ms; one short glitch at 0:30 and 0:10. Fog drifts and the lamp dips on the
+  Start page. Nothing flashes. Reduced motion skips the film and turns every move into an instant
+  change.
+- **Access:** screen readers hear the timer at 1:00, 0:30 and 0:00, and every answer's feedback.
 
 ## Run it locally
 
@@ -57,7 +83,8 @@ The build is fully static, so any static host works:
 | Motion | Motion (`motion/react`) | Tab transitions, glitch effects, reveal and ending animations |
 | Drag & drop | dnd-kit | Pointer, **touch and keyboard** sorting with screen-reader announcements |
 | State | Zustand | One store for the whole game; Restart is one `reset` call |
-| Effects | canvas-confetti, sonner, lucide-react | Escape celebration, toasts, icons |
+| Type | Anton, IBM Plex Sans, IBM Plex Mono via Fontsource | Brand fonts, served locally (no font CDN) |
+| Effects | sonner, lucide-react | Toasts, icons |
 | Sound | Web Audio API (`src/game/sfx.ts`) | Every sound is made in code, with no audio files to license |
 | Tests | Vitest | Rules for the clock, win guard, locks and restart |
 
@@ -75,8 +102,10 @@ src/
   components/
     browser/       the fake browser: tabs, toolbar, address bar, HUD, status bar
     levels/        Level 1 History · Level 2 Consent · Level 3 Exit
-    screens/       intro, timeout and escape screens
+    brand/         the DEADLINK mark, fog, lamp and whispers
+    screens/       intro film + Start page, time-up panel, escape screen
     ui/            Button, Popover, Switch, Tooltip
+public/media/      intro film (H.264, muted), its first frame, and the Start page still
 docs/
   PLAN.md          game design + milestones
   PROCESS.md       how it was built, and the change we made and tested
@@ -100,10 +129,10 @@ this.
 
 ## Credits
 
-- Fonts: [Geist and Geist Mono](https://vercel.com/font) (SIL Open Font License), via
-  Fontsource
+- Fonts: [Anton](https://fonts.google.com/specimen/Anton), [IBM Plex Sans and IBM Plex
+  Mono](https://github.com/IBM/plex) (all SIL Open Font License), via Fontsource
+- Intro film and DEADLINK brand guide: supplied by the team for this entry. The film was
+  re-encoded for the web (muted H.264, about 1.3 MB) and one frame became the Start page still
 - Icons: [Lucide](https://lucide.dev) (ISC License)
-- Libraries: React, Vite, Tailwind CSS, Radix UI, Motion, dnd-kit, Zustand, sonner,
-  canvas-confetti (all MIT)
-- All story, puzzles, copy, sound effects and the logo are original and were made for this
-  competition.
+- Libraries: React, Vite, Tailwind CSS, Radix UI, Motion, dnd-kit, Zustand, sonner (all MIT)
+- All story, puzzles, copy and sound effects are original and were made for this competition.

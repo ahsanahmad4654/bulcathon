@@ -1,4 +1,4 @@
-import { COOKIES, CIPHER_SHIFT, EXIT_WORD, FRAGMENT_BETA, HISTORY_SOLUTION, TOTAL_MS } from './content'
+import { COOKIES, CIPHER_SHIFT, EXIT_WORD, FRAGMENT_BETA, HISTORY_SOLUTION, HOME_URL, TOTAL_MS } from './content'
 
 export type GameStatus = 'intro' | 'playing' | 'escaped' | 'timeout'
 
@@ -46,7 +46,7 @@ export function checkHistory(order: string[]): CheckResult & { inPlace: number }
   return {
     ok: false,
     inPlace,
-    message: `Rewind failed: ${inPlace} of ${HISTORY_SOLUTION.length} pages are in the right place.`,
+    message: `${inPlace} of ${HISTORY_SOLUTION.length} pages are in the right place. Try another order.`,
   }
 }
 
@@ -76,7 +76,7 @@ export function checkCookies(enabled: Record<string, boolean>): CheckResult & {
   return { ok: true, trackersOn, essentialsOff, message: 'Preferences saved. Nothing is watching you now.' }
 }
 
-/** Normalise anything typed in the address bar: "LOOP://Offline/ " → "offline". */
+/** Normalise anything typed in the address bar: "DeadLink://Offline/ " → "offline". */
 export function normaliseAddress(raw: string): string {
   return raw
     .trim()
@@ -102,24 +102,24 @@ export function checkExit(raw: string, hasAlpha: boolean, hasBeta: boolean): Che
     return { ok: false, message: 'So close. You shifted forward. The key says go back.' }
   }
   if (input.length > 0 && input.length === cipher.length && /^[a-z]+$/.test(input)) {
-    return { ok: false, message: `loop://${input} redirects to loop://home. Check each letter with the key.` }
+    return { ok: false, message: `deadlink://${input} leads back to ${HOME_URL}. Check each letter with the key.` }
   }
-  return { ok: false, message: `ERR_LOOP_DETECTED: loop://${input || 'blank'} redirects to loop://home.` }
+  return { ok: false, message: `deadlink://${input || 'blank'} leads back to ${HOME_URL}.` }
 }
 
 /* ───────────── Endings: reflect how the player played ───────────── */
 
-export type Ending = { title: string; line: string; tone: 'mint' | 'violet' | 'amber' | 'rose' }
+export type Ending = { title: string; line: string; tone: 'clear' | 'lilac' | 'flare' | 'alarm' }
 
 export function getEnding({ hints, wrong, remaining }: { hints: number; wrong: number; remaining: number }): Ending {
   if (remaining < 30_000) {
-    return { title: 'Close Call', line: 'You slipped out with seconds to spare. LOOP is still reaching for the door.', tone: 'rose' }
+    return { title: 'Close Call', line: 'You slipped out with seconds left. The tab is still reaching for the door.', tone: 'alarm' }
   }
   if (hints === 0 && wrong === 0) {
-    return { title: 'Ghost in the Machine', line: 'No hints. No mistakes. LOOP never even saw you leave.', tone: 'mint' }
+    return { title: 'Ghost in the Machine', line: 'No hints. No mistakes. The link never saw you leave.', tone: 'clear' }
   }
   if (hints <= 1) {
-    return { title: 'Clean Disconnect', line: 'You read the browser better than LOOP read you.', tone: 'violet' }
+    return { title: 'Clean Disconnect', line: 'You read the browser better than it read you.', tone: 'lilac' }
   }
-  return { title: 'Assisted Escape', line: 'You leaned on hints. LOOP took notes. But you are out.', tone: 'amber' }
+  return { title: 'Assisted Escape', line: 'You used the hints. That is what they are for. You are out.', tone: 'flare' }
 }
